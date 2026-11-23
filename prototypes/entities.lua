@@ -39,8 +39,14 @@ module.name="ct-construction-module"
 module.icon=depot.icon;module.icon_size=64
 module.minable={mining_time=0.5,result=depot.name}
 module.flags={"placeable-player","player-creation"}
-module.collision_box={{-0.1,-0.1},{0.1,0.1}}
-module.collision_mask={layers={water_tile=true}}
+-- Rendering and reach follow the collision box: it must span the building length or
+-- the sprite vanishes at the screen edge. Its own layer keeps rails, trains and players
+-- free inside it; track and stock check water. It stays centred (an off-centre box
+-- blocks rotation) and inside the barriers in every direction, otherwise inserters
+-- around the workshop would target the module instead of their own chests.
+data:extend{{type="collision-layer",name="ct-depot-footprint"}}
+module.collision_box={{-2.9,-14.9},{2.9,14.9}}
+module.collision_mask={layers={["ct-depot-footprint"]=true}}
 module.selection_box={{-3,-16},{9,16}}
 module.selection_priority=10
 module.tile_width=12;module.tile_height=32;module.build_grid_size=2
@@ -87,7 +93,7 @@ for _,horizontal in ipairs{false,true} do
   barriers[#barriers+1]={type="simple-entity-with-owner",name="ct-depot-barrier-"..side..(horizontal and "-horizontal" or "-vertical"),
    flags={"not-blueprintable","not-deconstructable","not-on-map"},
    collision_box=horizontal and {{-16,-width/2},{16,width/2}} or {{-width/2,-16},{width/2,16}},
-   collision_mask={layers={object=true}},selectable_in_game=false,hidden_in_factoriopedia=true,
+   collision_mask={layers={object=true,player=true}},selectable_in_game=false,hidden_in_factoriopedia=true,
    picture=table.deepcopy(empty),max_health=100}
  end
 end

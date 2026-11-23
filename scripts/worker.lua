@@ -96,7 +96,7 @@ function W.pause(d)
  local t=train(d)
  if t then t.manual_mode=true end
  F.release_claims(d)
- d.task=nil;d.resume_anchor=nil;d.state="paused"
+ d.task=nil;d.resume_anchor=nil;d.sweep=nil;d.state="paused"
 end
 local blocked_states={contact=true,obstacle=true,["no-path"]=true,placement=true}
 function W.block(d,state,message)
@@ -124,7 +124,7 @@ function W.start(d)
  if not F.valid(d) then F.damage(d);return end
  d.enabled=true;d.auto_controlled=false;d.retry_at=nil;d.message=nil;d.return_search=nil;d.return_attempts=nil;d.blocked_return=nil;d.frontier_checked=0;d.frontier_anchor=1
  d.state=F.at_home(d) and "loading" or "idle"
- d.frontier_obstructed=nil
+ d.frontier_obstructed=nil;d.sweep=nil;d.swept_revision=nil
  if not Categories.any(d) then d.state="no-categories" end
 end
 function W.set_category(d,name,enabled)
@@ -135,7 +135,7 @@ function W.set_category(d,name,enabled)
  if running then W.pause(d) else F.release_claims(d);d.task=nil;d.resume_anchor=nil end
  d.categories[name]=enabled
  d.missing=nil;d.refill_mode=nil;d.arrival=nil;d.destination=nil;d.accessory=nil
- d.path_retry=nil;d.next_dispatch=game.tick;d.discovery=nil;d.discovery_revision=nil
+ d.path_retry=nil;d.next_dispatch=game.tick;d.discovery=nil;d.discovery_revision=nil;d.sweep=nil;d.swept_revision=nil
  d.frontier_checked=0;d.frontier_anchor=1;d.frontier_revision=nil
  for id in pairs(d.pending) do
   local record=storage.ct.ghosts[id]
@@ -242,6 +242,35 @@ next_ghost=function(d,rail,direction)
  end)
  return options[1]
 end
+-- At home the tank is already as full as the stock allows, so the trip is attempted anyway.
+local function refuel_first(d,target)
+ if F.at_home(d) or not I.trip_short(d,target) then return false end
+ W.home(d,"refill")
+ return true
+end
+-- Spread over several worker ticks: one find per visited rail froze the game on large networks.
+local function sweep_visited(d)
+ local sweep=d.sweep
+ if not sweep then
+  local revision=storage.ct.ghost_revision or 0
+  if d.swept_revision==revision and game.tick<(d.swept_tick or 0)+3600 then return false end
+  local rails={}
+  for _,rail in pairs(d.visited) do rails[#rails+1]=rail end
+  sweep={rails=rails,cursor=1,revision=revision};d.sweep=sweep
+ end
+ for _=1,48 do
+  local rail=sweep.rails[sweep.cursor]
+  if rail==nil then d.sweep=nil;d.swept_revision=sweep.revision;d.swept_tick=game.tick;return false end
+  sweep.rails[sweep.cursor]=false;sweep.cursor=sweep.cursor+1
+  if rail and rail.valid then W.visit(d,rail) end
+ end
+ return true
+end
+local function settle(d)
+ if next(d.pending) then d.state="accessories"
+ elseif not F.at_home(d) then W.home(d,"home")
+ else d.next_dispatch=game.tick+300 end
+end
 local function dispatch(d)
  if not Categories.allowed(d,"rail") then return false end
  if game.tick<(d.path_retry or 0) then return false end
@@ -296,6 +325,7 @@ local function dispatch(d)
  d.frontier_checked=0;d.frontier_anchor=1;d.path_retry=nil
  d.frontier_obstructed=nil
  local chosen=candidates[result.goal_index]
+ if refuel_first(d,chosen.rail.position) then return nil end
  if not claim(d,chosen.id) then return nil end
  d.anchor=chosen.rail;d.direction=chosen.direction;d.task=chosen.id
  W.visit(d,d.anchor)
@@ -386,6 +416,7 @@ local function accessory(d)
   return nil
  end
  local chosen=choices[path.goal_index]
+ if refuel_first(d,chosen.job.rail.position) then return nil end
  if not claim(d,chosen.id) then return nil end
  d.accessory=chosen.id
  local goal=goals[path.goal_index]
@@ -553,15 +584,16 @@ function W.tick(d)
   if rails==nil or rails then return end
   if accessory(d)==false then W.home(d,"home");d.next_dispatch=game.tick+300 end
  elseif d.state=="idle" then
+  if d.sweep then
+   if not sweep_visited(d) then settle(d) end
+   return
+  end
   if game.tick<(d.next_dispatch or 0) or game.tick<(d.path_retry or 0) then return end
   local dispatched=dispatch(d)
   if dispatched==nil then return end
   if not dispatched then
    if storage.ct.dirty[storage.ct.dirty_head] then d.next_dispatch=game.tick+60;return end
-   for _,rail in pairs(d.visited) do if rail.valid then W.visit(d,rail) end end
-   if next(d.pending) then d.state="accessories"
-   elseif not F.at_home(d) then W.home(d,"home")
-   else d.next_dispatch=game.tick+300 end
+   if not sweep_visited(d) then settle(d) end
   end
  end
 end

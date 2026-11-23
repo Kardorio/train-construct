@@ -95,10 +95,14 @@ script.on_init(function()
  assert(aging,"Perishable test fuel not inserted")
  local age=aging.spoil_percent
  inventory.load(d)
- assert(aging.count==6 and math.abs(aging.spoil_percent-age)<.0001,"Source fuel changed age or quantity")
+ -- Both tanks reach the departure reserve, then share the rest of the stock.
+ assert(not aging.valid_for_read,"Remaining source fuel was not used to top up the tanks")
+ local loaded=0
+ for _,loco in ipairs{d.head,d.rear} do loaded=loaded+loco.get_fuel_inventory()[1].count end
+ assert(loaded==10,"Fuel quantity changed during transfer")
  for _,loco in ipairs{d.head,d.rear} do
   local stack=loco.get_fuel_inventory()[1]
-  assert(stack.valid_for_read and stack.count==2 and stack.quality.name=="rare","Fuel quantity or quality changed")
+  assert(stack.valid_for_read and stack.count>=3 and stack.quality.name=="rare","Fuel split or quality changed")
   assert(math.abs(stack.spoil_percent-age)<.0001,"Fuel transfer refreshed spoilage")
   stack.clear()
  end

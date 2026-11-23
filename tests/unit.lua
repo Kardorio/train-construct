@@ -269,7 +269,27 @@ do
  prototypes={item={coal={fuel_value=4000000},rail={localised_name="Rail"},["rail-signal"]={localised_name="Signal"}}}
  local loco={valid=true,burner={remaining_burning_fuel=0},get_fuel_inventory=function() return {} end,get_burnt_result_inventory=function() end}
  local depot={wagon={valid=true,get_inventory=function() return cargo end},head=loco,rear=loco,fuel_target=0,targets={rail=200,["rail-signal"]=2}}
- assert(not inventory.ready(depot),"Initial loading ignored configured accessories")
+ storage.ct.frontier_order={1}
+ assert(inventory.ready(depot),"Initial loading waited for accessories missing from the stock")
+ counts.rail=50
+ assert(not inventory.ready(depot),"Initial loading left without the rails still to build")
+ storage.ct.frontier_order={}
+ assert(inventory.ready(depot),"Initial loading waited for rails with no rail left to build")
+ storage.ct.ghosts={}
+ depot.pending={}
+ for id=1,3 do
+  storage.ct.ghosts[id]={entity={valid=true,ghost_name="rail-signal",quality={name="normal"}}};depot.pending[id]={}
+ end
+ counts["rail-signal"]=1
+ assert(not inventory.ready(depot),"Accessory-only trip left with a single signal")
+ counts["rail-signal"]=2
+ assert(inventory.ready(depot),"Accessory-only trip waited beyond its loading target")
+ depot.targets["rail-signal"]=50
+ assert(not inventory.ready(depot),"Accessory-only trip ignored known ghosts below the target")
+ counts["rail-signal"]=3
+ assert(inventory.ready(depot),"Accessory-only trip waited for more than the known ghosts")
+ depot.targets["rail-signal"]=2;counts["rail-signal"]=0;depot.pending={}
+ counts.rail=200
  depot.refill_mode="rails"
  assert(inventory.ready(depot),"Rail refill waited for optional accessories")
  depot.refill_mode="accessories";depot.missing={name="rail-signal",quality="normal",count=2}
@@ -348,4 +368,40 @@ do
  F.damage(depot)
  assert(not rear.manual_mode,"Damage transition overrode an occupied train")
  print("CT_UNIT SUCCESS: damaged components suspend all unoccupied native trains")
+end
+
+do
+ reset()
+ local d,t=machine()
+ d.enabled=true;d.auto_controlled=false;d.state="idle";d.categories={rail=false}
+ d.discovery_revision=0;d.pending={[5]={rail={valid=true}}};d.visited={}
+ for i=1,200 do d.visited[i]={valid=true,unit_number=i} end
+ storage.ct.dirty={};storage.ct.dirty_head=1;storage.ct.path_budget=1
+ local visit,visits=W.visit,0
+ W.visit=function() visits=visits+1 end
+ local ticks=0
+ repeat W.tick(d);ticks=ticks+1;assert(visits<=48*ticks,"Visited rails were rescanned in a single tick")
+ until d.state~="idle" or ticks>20
+ assert(visits==200 and d.state=="accessories","Spread rescan did not cover every visited rail")
+ d.state="idle";W.tick(d)
+ assert(visits==200 and d.state=="accessories","Unchanged ghosts triggered another full rescan")
+ W.visit=visit
+ print("CT_UNIT SUCCESS: visited rails are rescanned in bounded slices")
+end
+
+do
+ defines.inventory={cargo_wagon=1}
+ prototypes={item={coal={fuel_value=4000000}}}
+ local inventory=assert(loadfile("scripts/inventory.lua"))()
+ local prototype={burner_prototype={effectivity=1},get_max_energy_usage=function() return 40000 end,get_max_speed=function() return 1.2 end}
+ local function loco(x,energy)
+  return {valid=true,position={x=x,y=0},prototype=prototype,quality="normal",burner={remaining_burning_fuel=energy},get_fuel_inventory=function() return {} end}
+ end
+ local function depot(x,energy) return {stop={valid=true,position={x=0,y=0}},fuel_target=50,head=loco(x,energy),rear=loco(x,energy)} end
+ assert(not inventory.low_fuel(depot(0,30e6)),"Reserve near the depot is too high")
+ assert(inventory.low_fuel(depot(1000,30e6)),"Fixed reserve ignored the return distance")
+ assert(not inventory.low_fuel(depot(1000,200e6)),"Return distance reserve is too high")
+ assert(inventory.trip_short(depot(0,150e6),{x=1000,y=0}),"Trip check ignored the way back")
+ assert(not inventory.trip_short(depot(0,300e6),{x=1000,y=0}),"Trip check refused a sufficient tank")
+ print("CT_UNIT SUCCESS: fuel reserve follows the distance to the depot")
 end

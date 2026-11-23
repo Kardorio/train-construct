@@ -272,6 +272,15 @@ local function setup()
   local inserter=assert(surface.create_entity(placement))
   inputs[#inputs+1]={source=source,inserter=inserter}
  end
+ for _,along in ipairs{-14,14} do
+  local visitor=assert(surface.create_entity{name="character",position=offset(center,along,9.5),force="player"})
+  assert(visitor.can_reach_entity(d.entity),"Building end is out of reach from beside it")
+  visitor.destroy()
+ end
+ for _,across in ipairs{2,4,-2.5,-3.5} do
+  assert(not surface.can_place_entity{name="character",position=offset(center,-12,across)},"Character can stand inside the building at "..across)
+ end
+ assert(surface.can_place_entity{name="character",position=offset(center,-12,-5)},"Building blocks the ground beside its walkway")
  Runtime.worker.pause(d)
  local circuit=CircuitTest.setup(d)
  storage.ct_module_test={id=d.id,train=d.head.train.id,route=route,backbone=backbone,center=center,player=player and player.index,moving=0,phase="circuit",circuit=circuit,inputs=inputs,input_deadline=game.tick+600}

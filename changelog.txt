@@ -1,4 +1,21 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.1
+Date: 2026-11-23
+  Changes:
+    - With rails left to build, leave the depot once the rail target is loaded, taking whatever
+      signals and train stops the stock holds instead of waiting for them.
+    - With only signals and train stops left, wait until the cargo covers the known ghosts or the
+      loading target; no longer wait for rails when none remain to build.
+  Bugfixes:
+    - Fill both locomotives' fuel slots at the depot, sharing the available fuel between them.
+    - Return for fuel based on the distance to the depot, and refuel before leaving for a distant
+      site without enough fuel for the round trip.
+    - Fix periodic stutters while the remaining construction is unreachable (debris to clear,
+      landfill pending).
+    - Fix the depot building disappearing at the edge of the screen.
+    - Allow opening the depot from anywhere along its length.
+    - Prevent walking over the workshop and the walkway.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.0
 Date: 2026-11-20
   Changes:
