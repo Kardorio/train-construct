@@ -15,11 +15,11 @@ sys.path.insert(0,str(ROOT/"tools"))
 from factorio_test_engine import executable, isolated_environment
 BINARY=executable(graphical=True)
 def main():
-    subprocess.run([str(ROOT/"build.sh"),"package"],check=True,stdout=subprocess.PIPE)
+    subprocess.run([str(ROOT/"build.sh"),"package","local"],check=True,stdout=subprocess.PIPE)
     info=json.loads((ROOT/"info.json").read_text())
     with tempfile.TemporaryDirectory(prefix="ct-visual-") as directory:
         work=Path(directory);mods=work/"mods";mods.mkdir();write=work/"write";write.mkdir()
-        with zipfile.ZipFile(ROOT/"dist"/f"{info['name']}_{info['version']}.zip") as archive:archive.extractall(mods)
+        with zipfile.ZipFile(ROOT/".tools/local-dist"/f"{info['name']}_{info['version']}.zip") as archive:archive.extractall(mods)
         mod=mods/f"{info['name']}_{info['version']}"
         with (mod/"control.lua").open("a") as f:f.write("\n"+(ROOT/"tests/visual.lua").read_text())
         (mods/"mod-list.json").write_text(json.dumps({"mods":[{"name":"base","enabled":True},{"name":info["name"],"enabled":True}]+[{"name":n,"enabled":False} for n in ("space-age","quality","elevated-rails","recycler")]}))

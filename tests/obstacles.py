@@ -59,7 +59,7 @@ def run(binary, project, work, case, mutation=None, persistence=False):
     mods, write = work / "mods", work / "write"
     mods.mkdir(); write.mkdir()
     info = json.loads((project / "info.json").read_text())
-    with zipfile.ZipFile(project / "dist" / f"{info['name']}_{info['version']}.zip") as archive:
+    with zipfile.ZipFile(project / ".tools/local-dist" / f"{info['name']}_{info['version']}.zip") as archive:
         archive.extractall(mods)
     mod = mods / f"{info['name']}_{info['version']}"
     if mutation:
@@ -158,7 +158,7 @@ def main():
         work = Path(directory)
         project = work / "project"
         copy_project(project)
-        subprocess.run([str(project / "build.sh"), "package"], cwd=project,
+        subprocess.run([str(project / "build.sh"), "package", "local"], cwd=project,
                        capture_output=True, text=True, check=True)
         run(binary, project, work / "normal", args.case)
         if args.reload:

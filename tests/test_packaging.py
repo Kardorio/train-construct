@@ -71,10 +71,16 @@ class PackagingTests(unittest.TestCase):
             info=json.loads(archive.read("train-construct_0.1.0/info.json"))
             self.assertEqual(info,{**self.info,"name":"train-construct"})
 
-    def test_default_package_keeps_development_identity(self):
+    def test_default_package_is_the_public_archive_only(self):
         result=self.build("package")
         self.assertEqual(result.returncode,0,result.stderr)
-        with zipfile.ZipFile(self.project/"dist/construction-train_0.1.0.zip") as archive:
+        self.assertEqual([p.name for p in (self.project/"dist").iterdir()],["train-construct_0.1.0.zip"])
+
+    def test_local_package_keeps_development_identity_outside_dist(self):
+        result=self.build("package","local")
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertFalse((self.project/"dist").exists())
+        with zipfile.ZipFile(self.project/".tools/local-dist/construction-train_0.1.0.zip") as archive:
             self.assertEqual(json.loads(archive.read("construction-train_0.1.0/info.json")),self.info)
             self.assertEqual(archive.read("construction-train_0.1.0/data.lua").decode(),self.lua)
             self.assertEqual(archive.read("construction-train_0.1.0/data-final-fixes.lua").decode(),self.final_fixes)

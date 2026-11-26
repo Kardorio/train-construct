@@ -8,13 +8,17 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+LOCAL_DIST=".tools/local-dist"
 def main():
     info=json.loads((ROOT/"info.json").read_text())
     name,version=info["name"],info["version"]
     action=sys.argv[1]
-    portal=len(sys.argv)>2 and sys.argv[2] in ("portal","beta")
-    if len(sys.argv)>3 or (len(sys.argv)>2 and (not portal or action!="package")):
-        raise SystemExit("Usage: build.py package [portal]")
+    variant=sys.argv[2] if len(sys.argv)>2 else None
+    if len(sys.argv)>3 or (variant and (variant not in ("portal","beta","local") or action!="package")):
+        raise SystemExit("Usage: build.py package [local]")
+    # dist/ only holds the public archive; the development identity used by the
+    # engine tests is kept apart so it cannot be uploaded by mistake.
+    portal=variant!="local"
     original_name=name
     if portal:
         name="train-construct"
@@ -22,9 +26,11 @@ def main():
     dist=ROOT/"dist"
     if action=="clean":
         shutil.rmtree(dist,ignore_errors=True)
+        shutil.rmtree(ROOT/LOCAL_DIST,ignore_errors=True)
     elif action=="package":
-        dist.mkdir(exist_ok=True)
-        target=dist/f"{name}_{version}.zip"
+        output=dist if portal else ROOT/LOCAL_DIST
+        output.mkdir(parents=True,exist_ok=True)
+        target=output/f"{name}_{version}.zip"
         with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED) as archive:
             paths=[ROOT/p for p in ("info.json","data.lua","data-updates.lua","data-final-fixes.lua","control.lua","README.md","changelog.txt","LICENSE","thumbnail.png") if (ROOT/p).exists()]
             for directory in ("prototypes","scripts","locale","graphics"):

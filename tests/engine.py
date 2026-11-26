@@ -35,8 +35,9 @@ def main():
         work=Path(directory);mods=work/"mods";mods.mkdir();write=work/"write";write.mkdir()
         with (ROOT/".tools/engine-package.lock").open("w") as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)
-            subprocess.run([str(ROOT/"build.sh"),"package"]+(["portal"] if args.variant in ("portal","beta") else []),check=True,stdout=subprocess.PIPE)
-            with zipfile.ZipFile(ROOT/"dist"/f"{info['name']}_{info['version']}.zip") as archive:archive.extractall(mods)
+            portal=args.variant in ("portal","beta")
+            subprocess.run([str(ROOT/"build.sh"),"package"]+([] if portal else ["local"]),check=True,stdout=subprocess.PIPE)
+            with zipfile.ZipFile(ROOT/("dist" if portal else ".tools/local-dist")/f"{info['name']}_{info['version']}.zip") as archive:archive.extractall(mods)
         mod=mods/f"{info['name']}_{info['version']}"
         if args.mutation=="unpaired-signal":
             worker=mod/"scripts/worker.lua"

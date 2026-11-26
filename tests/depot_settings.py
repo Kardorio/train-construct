@@ -18,9 +18,9 @@ def run(binary, project, work, record_contract, mutation=None):
     mods.mkdir(parents=True)
     write.mkdir()
     info = json.loads((project / "info.json").read_text())
-    subprocess.run([str(project / "build.sh"), "package"], cwd=project,
+    subprocess.run([str(project / "build.sh"), "package", "local"], cwd=project,
                    capture_output=True, text=True, check=True)
-    with zipfile.ZipFile(project / "dist" / f"{info['name']}_{info['version']}.zip") as archive:
+    with zipfile.ZipFile(project / ".tools/local-dist" / f"{info['name']}_{info['version']}.zip") as archive:
         archive.extractall(mods)
     mod = mods / f"{info['name']}_{info['version']}"
     if mutation:

@@ -108,11 +108,11 @@ def main():
         shutil.copy2(ROOT/'tools/build.py',project/'tools/build.py')
         shutil.copy2(ROOT/'info.json',project/'info.json')
         shutil.copytree(ROOT/'graphics/entity/train',project/'graphics/entity/train')
-        for variant in ([],['beta']):
+        for variant in (['local'],[]):
             subprocess.run([sys.executable,str(project/'tools/build.py'),'package',*variant],check=True,capture_output=True)
             info=json.loads((ROOT/'info.json').read_text())
-            name='train-construct' if variant else info['name']
-            with zipfile.ZipFile(project/f"dist/{name}_{info['version']}.zip") as archive:
+            name=info['name'] if variant else 'train-construct'
+            with zipfile.ZipFile(project/('.tools/local-dist' if variant else 'dist')/f"{name}_{info['version']}.zip") as archive:
                 atlas_members={name for name in archive.namelist() if '/graphics/entity/train/' in name}
                 assert atlas_members=={f"{name}_{info['version']}/{art['source']}" for art in data.values()},'Unused train artwork was packaged'
                 for art in data.values():

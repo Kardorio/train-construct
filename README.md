@@ -89,9 +89,9 @@ Une ancienne sauvegarde contenant plusieurs dépôts sur une planète suspend ce
 Le dépôt Git contient les sources du mod, ses graphismes et les scripts de fabrication. Python 3 est nécessaire pour créer les archives ; aucune dépendance Python supplémentaire n'est requise pour le build.
 
 ```sh
-./build.sh package portal # dist/train-construct_0.3.0.zip, pour le portail
+./build.sh package       # dist/train-construct_0.3.1.zip, pour le portail
 ./build.sh devlink-portal # installer les sources sous l'identifiant public train-construct
-./build.sh package       # archive de la variante locale construction-train
+./build.sh package local # archive de la variante locale, hors de dist/
 ./build.sh devlink       # lien de la variante locale dans ~/.factorio/mods
 ./build.sh unlink        # retirer le lien de la variante locale
 ```
