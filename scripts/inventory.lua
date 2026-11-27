@@ -1,3 +1,4 @@
+local C=require("scripts.constants")
 local Categories=require("scripts.categories")
 local Registry=require("scripts.registry")
 local I = {}
@@ -211,23 +212,46 @@ local function accessory_demand(depot)
  end
  return demand
 end
+-- Ramps and supports are not registered like accessories: count the planned ghosts,
+-- reserved ones included, at most every ten seconds.
+local function track_demand(depot)
+ local cache=depot.track_demand
+ if cache and game.tick<cache.tick+600 then return cache.counts end
+ local surface=game.surfaces[depot.surface_index]
+ local forces={depot.force_index}
+ local reserved=storage.ct.forces and storage.ct.forces[depot.force_index]
+ if reserved and game.forces[reserved] then forces[2]=reserved end
+ local counts={}
+ for name in pairs(C.targets) do
+  if name~="rail" and not C.accessory_types[name] then
+   counts[name]=surface and surface.count_entities_filtered{ghost_name=name,force=forces} or 0
+  end
+ end
+ depot.track_demand={tick=game.tick,counts=counts}
+ return counts
+end
 function I.ready(depot)
  if not I.burnt_empty(depot) then return false,{"ct.burnt-full"} end
  local cargo=I.cargo(depot)
  if not cargo then return false,{"ct.cargo-missing"} end
  local m=depot.missing
  local key=m and (m.category or m.name)
- if m and Categories.allowed(depot,key) and (key=="rail" or depot.refill_mode=="accessories") then
+ if m and Categories.allowed(depot,key) and (not C.accessory_types[key] or depot.refill_mode=="accessories") then
   local deficit=m.count-cargo.get_item_count{name=m.name,quality=m.quality}
   if deficit>0 then return false,{"ct.missing",prototypes.item[m.name].localised_name,m.quality,deficit} end
  end
  local rails=depot.refill_mode~="accessories" and rail_work(depot)
  local demand=not rails and accessory_demand(depot)
+ local track=rails and track_demand(depot)
  for name,count in pairs(depot.targets) do
-  -- With rails to build, the trip is sized by the rail target and accessories leave
-  -- with whatever the stock holds. Without rails, accessories are awaited up to the
-  -- smaller of their target and the known ghosts, so a trickle never sends the train.
-  local needed=name=="rail" and (rails and count or 0) or (demand and math.min(count,demand[name] or 0) or 0)
+  -- With rails to build, the trip is sized by the rail target, ramps and supports
+  -- by the planned ghosts, and accessories leave with whatever the stock holds.
+  -- Without rails, accessories are awaited up to the smaller of their target and
+  -- the known ghosts, so a trickle never sends the train.
+  local needed
+  if name=="rail" then needed=rails and count or 0
+  elseif not C.accessory_types[name] then needed=track and math.min(count,track[name] or 0) or 0
+  else needed=demand and math.min(count,demand[name] or 0) or 0 end
   local deficit=needed-cargo.get_item_count{name=name,quality="normal"}
   if Categories.allowed(depot,name) and deficit>0 then
    return false,{"ct.missing",prototypes.item[name].localised_name,"normal",deficit}

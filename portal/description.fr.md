@@ -26,9 +26,10 @@ Les arbres, rochers et bâtiments doivent être dégagés par vous ou vos robots
 
 ## Choisir ce qu'il construit
 
-Quatre filtres indépendants autorisent la construction :
+Des filtres indépendants autorisent la construction :
 
-- Des rails.
+- Des rails, au sol comme surélevés.
+- Des rampes et des piliers, avec le mod Elevated Rails de Space Age.
 - Des signaux ferroviaires.
 - Des signaux ferroviaires chaînés.
 - Des arrêts de train.
@@ -72,6 +73,6 @@ Avant de désinstaller, désactivez la réservation des robots ou récupérez l'
 
 **Factorio 2.1.24 ou ultérieur.** Interface française et anglaise. Aucun mod de contenu obligatoire.
 
-Prise en charge des rails vanilla au sol, signaux ordinaires et chaînés, arrêts, qualités, ainsi que d'une adaptation dédiée des recettes et recherches Pyanodon. Le train utilise la recherche de chemin et la signalisation natives. Le plan doit être raccordé à une voie réelle accessible ; des fantômes isolés ne sont pas un chantier atteignable.
+Prise en charge des rails vanilla au sol et surélevés, rampes et piliers, signaux ordinaires et chaînés, arrêts, qualités, ainsi que d'une adaptation dédiée des recettes et recherches Pyanodon. Le train utilise la recherche de chemin et la signalisation natives. Le plan doit être raccordé à une voie réelle accessible ; des fantômes isolés ne sont pas un chantier atteignable.
 
-Les rails surélevés, rampes, travaux de terrain et constructions d'autres bâtiments sont hors périmètre actuel. La cohabitation avec les trains de production demande toujours un réseau et une signalisation adaptés. La réservation d'un très grand plan déjà posé peut prendre du temps.
+Avant chaque rail surélevé, le train pose les piliers prévus autour de lui ; rails, rampes et piliers passent avant les signaux et arrêts. Les travaux de terrain et constructions d'autres bâtiments sont hors périmètre actuel. La cohabitation avec les trains de production demande toujours un réseau et une signalisation adaptés. La réservation d'un très grand plan déjà posé peut prendre du temps.

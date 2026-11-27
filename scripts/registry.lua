@@ -152,7 +152,7 @@ local function discover(id)
  if not (record and record.entity.valid and record.rail) then return end
  local ghost=record.entity
  local p=ghost.position
- local rails=ghost.surface.find_entities_filtered{area={{p.x-12,p.y-12},{p.x+12,p.y+12}},type={"straight-rail","half-diagonal-rail","curved-rail-a","curved-rail-b"},force=game.forces[record.owner]}
+ local rails=ghost.surface.find_entities_filtered{area={{p.x-12,p.y-12},{p.x+12,p.y+12}},type=C.track_types,force=game.forces[record.owner]}
  for _,rail in pairs(rails) do
   for _,d in ipairs{defines.rail_direction.front,defines.rail_direction.back} do
    for _,ext in ipairs(rail.get_rail_end(d).get_rail_extensions("rail")) do

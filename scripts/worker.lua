@@ -191,7 +191,7 @@ local function discover_accessories(d)
  local filtered=false;local accessories=false
  for name in pairs(C.targets) do
   if not Categories.allowed(d,name) then filtered=true
-  elseif name~="rail" then accessories=true end
+  elseif C.accessory_types[name] then accessories=true end
  end
  if not (filtered and accessories) then return end
  local revision=storage.ct.ghost_revision or 0
@@ -229,7 +229,7 @@ next_ghost=function(d,rail,direction)
  if not Categories.allowed(d,"rail") then return end
  local options={}
  for _,ext in ipairs(rail.get_rail_end(direction).get_rail_extensions("rail")) do
-  if C.rail_types[ext.name] then
+  if C.rail_types[ext.name] and Categories.allowed(d,ext.name) then
    local record=R.lookup(d.force_index,d.surface_index,ext.name,ext.position,ext.direction)
    if record and (not storage.ct.claims[record.id] or storage.ct.claims[record.id]==d.id) then
     options[#options+1]={record=record,extension=ext}
@@ -289,6 +289,7 @@ local function dispatch(d)
   local record=storage.ct.ghosts[id];local frontier=storage.ct.frontiers[id]
   local eligible=record and record.entity.valid and record.owner==d.force_index and record.surface==d.surface_index and frontier and
    (not storage.ct.claims[id] or storage.ct.claims[id]==d.id)
+  if eligible and not Categories.allowed(d,record.entity.ghost_name) then eligible=false end
   if eligible and not Obstacles.can_place(d,record.entity) then d.frontier_obstructed=true;eligible=false end
   local index=d.frontier_anchor or 1
   if eligible then
@@ -442,7 +443,20 @@ local function build(d)
  end
  if not claim(d,option.record.id) then d.state="idle";return end
  d.task=option.record.id
- local real,reason=I.revive(d,option.record.entity)
+ local ghost=option.record.entity
+ if C.elevated_types[ghost.ghost_name] and not Obstacles.placeable(d,ghost) then
+  -- One support per step; the rail is retried on the next worker tick.
+  local support=Obstacles.supports(d,ghost)[1]
+  if not (support and Categories.allowed(d,C.support)) then W.obstructed(d);return end
+  local built,why=I.revive(d,support)
+  if built then Tools.pulse(d,contact);return end
+  if why=="materials" then
+   d.resume_anchor=d.anchor;d.resume_direction=d.direction;d.refill_mode="rails"
+   W.home(d,"refill")
+  else W.obstructed(d) end
+  return
+ end
+ local real,reason=I.revive(d,ghost)
  if not real then
   if reason=="materials" then
    d.resume_anchor=d.anchor;d.resume_direction=d.direction

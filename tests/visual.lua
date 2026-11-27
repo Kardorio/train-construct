@@ -1,7 +1,11 @@
 
 local I=require("scripts.inventory")
 local Categories=require("scripts.categories")
-local category_names={"rail","rail-signal","rail-chain-signal","train-stop"}
+local C=require("scripts.constants")
+local category_names={}
+for _,name in ipairs{"rail","rail-ramp","rail-support","rail-signal","rail-chain-signal","train-stop"} do
+ if C.targets[name] then category_names[#category_names+1]=name end
+end
 local function check(value,message)
  assert(value,"CT_VISUAL "..message)
  log("CT_VISUAL PASS "..message)
@@ -27,7 +31,7 @@ local function check_gui(player,d)
  check(targets and targets.type=="table" and targets.column_count==3,"three-column construction targets")
  local buttons=0
  for _,child in pairs(targets.children) do if child.type=="sprite-button" then buttons=buttons+1 end end
- check(buttons==4,"four category sprite buttons")
+ check(buttons==#category_names,#category_names.." category sprite buttons")
  for _,name in ipairs(category_names) do
   local button=targets["ct_category_"..name]
   local field=targets["ct_target_"..name]

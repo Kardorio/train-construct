@@ -26,9 +26,10 @@ Trees, rocks and buildings must be cleared by you or your robots. A blocked rail
 
 ## Choose what it builds
 
-Four independent filters control construction:
+Independent filters control construction:
 
-- Rails.
+- Rails, on the ground or elevated.
+- Ramps and supports, with the Space Age Elevated Rails mod.
 - Rail signals.
 - Rail chain signals.
 - Train stops.
@@ -72,6 +73,6 @@ Before uninstalling, disable robot reservation or recover the workshop, then let
 
 **Factorio 2.1.24 or later.** English and French interface. No required content mod.
 
-Supports vanilla ground rails, ordinary and chain signals, train stops, item qualities and dedicated Pyanodon recipe/research integration. The train uses native pathfinding and railway signals. Planned track must connect to an accessible real railway; isolated ghosts are not reachable jobs.
+Supports vanilla ground and elevated rails, ramps and supports, ordinary and chain signals, train stops, item qualities and dedicated Pyanodon recipe/research integration. The train uses native pathfinding and railway signals. Planned track must connect to an accessible real railway; isolated ghosts are not reachable jobs.
 
-Elevated rails, ramps, terrain clearing and construction of other buildings are outside the current scope. Traffic with production trains still needs a suitable railway layout and signalling. Very large existing plans can take time to reserve for the train.
+Before each elevated rail, the train builds the planned supports around it; rails, ramps and supports come before signals and stops. Terrain clearing and construction of other buildings are outside the current scope. Traffic with production trains still needs a suitable railway layout and signalling. Very large existing plans can take time to reserve for the train.

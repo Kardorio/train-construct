@@ -6,7 +6,11 @@ local Categories=require("scripts.categories")
 local Gui={}
 local ROOT="ct_window"
 local LAYOUT=5
-local ORDER={"rail","rail-signal","rail-chain-signal","train-stop"}
+local C=require("scripts.constants")
+local ORDER={}
+for _,name in ipairs{"rail","rail-ramp","rail-support","rail-signal","rail-chain-signal","train-stop"} do
+ if C.targets[name] then ORDER[#ORDER+1]=name end
+end
 local function window(player) return player.gui.relative[ROOT] or player.gui.screen[ROOT] end
 local function section(parent,name,title)
  local panel=parent.add{type="frame",name=name,direction="vertical",style="inside_shallow_frame"}

@@ -14,7 +14,11 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from factorio_test_engine import executable, isolated_environment
 BINARY=executable(graphical=True)
+# --elevated: the panel must also show the ramp and support categories.
+ELEVATED="--elevated" in sys.argv
 def main():
+    if ELEVATED and not (BINARY.parents[2]/"data/elevated-rails").is_dir():
+        raise SystemExit("Le client graphique autonome n'inclut pas elevated-rails (extension Space Age) : capture surélevée impossible.")
     subprocess.run([str(ROOT/"build.sh"),"package","local"],check=True,stdout=subprocess.PIPE)
     info=json.loads((ROOT/"info.json").read_text())
     with tempfile.TemporaryDirectory(prefix="ct-visual-") as directory:
@@ -22,7 +26,7 @@ def main():
         with zipfile.ZipFile(ROOT/".tools/local-dist"/f"{info['name']}_{info['version']}.zip") as archive:archive.extractall(mods)
         mod=mods/f"{info['name']}_{info['version']}"
         with (mod/"control.lua").open("a") as f:f.write("\n"+(ROOT/"tests/visual.lua").read_text())
-        (mods/"mod-list.json").write_text(json.dumps({"mods":[{"name":"base","enabled":True},{"name":info["name"],"enabled":True}]+[{"name":n,"enabled":False} for n in ("space-age","quality","elevated-rails","recycler")]}))
+        (mods/"mod-list.json").write_text(json.dumps({"mods":[{"name":"base","enabled":True},{"name":info["name"],"enabled":True}]+[{"name":n,"enabled":n=="elevated-rails" and ELEVATED} for n in ("space-age","quality","elevated-rails","recycler")]}))
         config=work/"config.ini"
         config.write_text(f"[path]\nread-data={BINARY.parents[2]/'data'}\nwrite-data={write}\n[general]\nlocale=fr\n[other]\ncheck-updates=false\n[graphics]\nfull-screen=false\ngraphics-quality=normal\nmax-threads=4\n")
         env={**isolated_environment(),"SDL_VIDEODRIVER":"offscreen"}
@@ -47,11 +51,11 @@ def main():
                     try:process.wait(timeout=5)
                     except subprocess.TimeoutExpired:process.kill();process.wait(timeout=5)
         log=log_path.read_text()
-        (ROOT/"tests/last-visual.log").write_text(created.stdout+log)
+        (ROOT/"tests"/("last-visual-elevated.log" if ELEVATED else "last-visual.log")).write_text(created.stdout+log)
         print("\n".join(l for l in log.splitlines() if "CT_VISUAL" in l),flush=True)
         if not(marker.exists() and marker.read_text()=="CT VISUAL OK\n" and preview.exists()):
             raise RuntimeError(log[-9000:])
-        destination=ROOT/".tools/visual-output/prototype-preview.png"
+        destination=ROOT/".tools/visual-output"/("prototype-preview-elevated.png" if ELEVATED else "prototype-preview.png")
         destination.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(preview,destination)
         print(str(destination),flush=True)

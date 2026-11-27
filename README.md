@@ -15,7 +15,7 @@ Les côtés de l'atelier empêchent de poser d'autres machines sur le bâtiment.
 3. Choisir un terrain libre sur terre. Tenir le dépôt en main et utiliser **R avant la pose** pour orienter sa voie nord-sud ou est-ouest ; les quatre directions cardinales sont possibles.
 4. Poser le module sans préparer de voie. Il génère quinze rails, deux locomotives, le wagon central, le quai et son stock intégré au bâtiment. L'objet inclut le coût des quinze rails internes. Un placement invalide est refusé et remboursé dans sa qualité. Une seconde pose sur la même planète est refusée.
 5. Avec des rails vanilla, prolonger les **deux extrémités sélectionnables** et raccorder le module au réseau dans les deux sens. Aucun raccord extérieur n'est créé automatiquement. La rotation du bâtiment est verrouillée après sa pose.
-6. Ouvrir le bâtiment, **y déposer les matériaux et le carburant** dans son stock de 100 emplacements, puis cocher les catégories à construire et régler les objectifs de chargement. Valeurs initiales : **400 rails, 50 signaux, 50 signaux chaînés, 10 arrêts et une réserve de carburant équivalant à 100 charbons (50 par locomotive)**. Une catégorie décochée ne conditionne pas le départ.
+6. Ouvrir le bâtiment, **y déposer les matériaux et le carburant** dans son stock de 100 emplacements, puis cocher les catégories à construire et régler les objectifs de chargement. Valeurs initiales : **400 rails, 50 signaux, 50 signaux chaînés, 10 arrêts et une réserve de carburant équivalant à 100 charbons (50 par locomotive)**, plus 10 rampes et 40 piliers avec les rails surélevés. Une catégorie décochée ne conditionne pas le départ.
 7. Poser un blueprint ferroviaire raccordé à des rails réels accessibles. Le train cherche son chantier et démarre lorsque son chargement est prêt.
 
 Cliquer sur le bâtiment ouvre l'inventaire natif de 100 emplacements et le panneau du train. Des bras peuvent alimenter ce même stock le long du côté extérieur de l'atelier, jusque vers les deux extrémités. Le wagon central possède son propre stock de 100 emplacements. Le chargement automatique accepte les carburants compatibles avec les locomotives, y compris ceux des mods et leurs qualités. La réserve est comptée en énergie, en incluant le combustible déjà en cours de consommation ; un carburant plus puissant demande moins d’objets. Le panneau indique les matériaux ou la réserve d’énergie manquants au départ.
@@ -34,13 +34,19 @@ La recette Py utilise 2 locomotives, 1 wagon de marchandises, 4 coffres en acier
 
 ## Pose au passage et ravitaillement
 
-Quatre cases indépendantes choisissent ce que le train construit : rails, signaux ordinaires, signaux chaînés et arrêts. Pour un bloc sans signaux chaînés, cocher seulement rails et signaux ordinaires. Décocher une catégorie conserve sa quantité cible et les objets déjà embarqués, mais arrête son chargement et sa construction. Les ghosts exclus restent disponibles pour les robots, même si la réservation planétaire est activée. Une quantité cible nulle autorise toujours la construction avec les objets déjà embarqués ; elle ne remplace pas le filtre.
+Des cases indépendantes choisissent ce que le train construit : rails, signaux ordinaires, signaux chaînés et arrêts, ainsi que rampes et piliers quand le mod `elevated-rails` (Space Age) est actif. Pour un bloc sans signaux chaînés, cocher seulement rails et signaux ordinaires. Décocher une catégorie conserve sa quantité cible et les objets déjà embarqués, mais arrête son chargement et sa construction. Les ghosts exclus restent disponibles pour les robots, même si la réservation planétaire est activée. Une quantité cible nulle autorise toujours la construction avec les objets déjà embarqués ; elle ne remplace pas le filtre.
 
 Les accessoires peuvent être sélectionnés seuls : le train recherche leurs ghosts sur les voies réelles reliées au dépôt, sans poser de nouveaux rails. Les règles de circulation et de retour restent prioritaires. Si toutes les catégories sont décochées, aucun chantier n'est accepté. Un changement pendant une mission provoque un arrêt natif puis une nouvelle recherche de travail autorisé.
 
+## Rails surélevés
+
+Avec le mod `elevated-rails`, le train construit aussi les rampes et les quatre formes de rails surélevés du plan, en montée comme en descente. Un rail surélevé exige un appui : avant de le poser, le train construit depuis son wagon les piliers fantômes prévus autour de lui, puis le rail. Un pilier fantôme ne porte rien ; sans pilier prévu à portée, le chantier attend comme pour un obstacle.
+
+Rails, rampes et piliers passent avant les signaux et les arrêts. Au départ du dépôt, rampes et piliers sont attendus jusqu'au plus petit entre leur quantité cible et les fantômes prévus ; un manque pendant la pose ramène le train au quai puis le chantier reprend au même point. Les signaux de la voie surélevée sont posés par le circuit habituel des accessoires. Les arrêts ne se posent pas sur une voie surélevée et le dépôt reste au sol.
+
 ## Copier les réglages du dépôt
 
-Un blueprint du dépôt conserve les quatre catégories de construction, leurs quantités cibles, la réserve de carburant, la réservation des robots et les options de lecture du stock. Le copier-coller natif de réglages applique les mêmes paramètres ; les autres tags du blueprint restent préservés.
+Un blueprint du dépôt conserve les catégories de construction, leurs quantités cibles, la réserve de carburant, la réservation des robots et les options de lecture du stock. Le copier-coller natif de réglages applique les mêmes paramètres ; les autres tags du blueprint restent préservés.
 
 Le dépôt reconstruit avec ces réglages commence **en pause** : cliquer sur **Démarrer** quand ses stocks sont prêts. Les tags ne contiennent ni inventaires, ni identités, ni missions du train ; un module cloné reçoit un stock intégré neuf et vide. La limite d'une machine par planète reste applicable. La conservation concerne les blueprints, la copie des réglages et les clones du module ; un objet ordinaire miné puis reposé ne porte pas ces tags.
 
@@ -66,7 +72,7 @@ Un ghost ferroviaire isolé n’est pas un chantier accessible. Les arbres, roch
 
 ## Réserver les rails aux trains
 
-Le réglage du bâtiment réserve uniquement les **catégories activées parmi les rails au sol, signaux, signaux chaînés et arrêts pris en charge, sur toute la même planète/surface pour la même force**. Les boutons verts indiquent les catégories activées et les rouges celles laissées aux robots. La réservation est activée par défaut après la pose réelle du bâtiment et peut être désactivée.
+Le réglage du bâtiment réserve uniquement les **catégories activées parmi les rails, rampes, signaux, signaux chaînés et arrêts pris en charge, sur toute la même planète/surface pour la même force**. Les boutons verts indiquent les catégories activées et les rouges celles laissées aux robots. La réservation est activée par défaut après la pose réelle du bâtiment et peut être désactivée.
 
 Dans une ancienne sauvegarde avec plusieurs bâtiments, l’exclusion reste active tant qu’au moins l’un d’eux la demande. À la dernière désactivation ou au retrait du dernier bâtiment demandeur, les ghosts sont restitués progressivement aux robots. Un robot déjà en route est autorisé à finir sa pose.
 

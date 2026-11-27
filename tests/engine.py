@@ -20,13 +20,14 @@ BINARY=executable()
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--variant",choices=("prototype","portal","beta"),default="prototype")
-    parser.add_argument("--scenario",choices=("engine","engine-north","engine-stop","singleton","filters","concurrency","concurrency-keep","module-north","module-east","module-south","module-west"),default="engine")
-    parser.add_argument("--mutation",choices=("unpaired-signal","wrong-signal-pair","module-rollback","module-rollback-borrowed","module-rotation","module-foreign-traffic","module-foreign-borrowed","module-borrowed-rails","module-home-axis","module-damage-stop","filters-reservation","filters-load"))
+    parser.add_argument("--scenario",choices=("engine","engine-north","engine-stop","singleton","filters","concurrency","concurrency-keep","module-north","module-east","module-south","module-west","elevated"),default="engine")
+    parser.add_argument("--mutation",choices=("unpaired-signal","wrong-signal-pair","module-rollback","module-rollback-borrowed","module-rotation","module-foreign-traffic","module-foreign-borrowed","module-borrowed-rails","module-home-axis","module-damage-stop","filters-reservation","filters-load","elevated-support","elevated-ramp"))
     args=parser.parse_args()
     scenario=args.scenario
     if args.mutation in ("unpaired-signal","wrong-signal-pair") and scenario!="engine-stop":parser.error("The signal mutation requires the stopped control scenario")
     if args.mutation and args.mutation.startswith("module-") and scenario!="module-east":parser.error("Module mutations require the east-facing module scenario")
     if args.mutation and args.mutation.startswith("filters-") and scenario!="filters":parser.error("Filter mutations require the filters scenario")
+    if args.mutation and args.mutation.startswith("elevated-") and scenario!="elevated":parser.error("Elevated mutations require the elevated scenario")
     info=json.loads((ROOT/"info.json").read_text())
     if args.variant in ("portal","beta"):info.update(name="train-construct")
     logs=[]
@@ -39,6 +40,16 @@ def main():
             subprocess.run([str(ROOT/"build.sh"),"package"]+([] if portal else ["local"]),check=True,stdout=subprocess.PIPE)
             with zipfile.ZipFile(ROOT/("dist" if portal else ".tools/local-dist")/f"{info['name']}_{info['version']}.zip") as archive:archive.extractall(mods)
         mod=mods/f"{info['name']}_{info['version']}"
+        if args.mutation=="elevated-support":
+            worker=mod/"scripts/worker.lua"
+            source=worker.read_text();guard="if C.elevated_types[ghost.ghost_name] and not Obstacles.placeable(d,ghost) then"
+            assert guard in source,"Support step not found"
+            worker.write_text(source.replace(guard,"if false then"))
+        elif args.mutation=="elevated-ramp":
+            constants=mod/"scripts/constants.lua"
+            source=constants.read_text();guard='["rail-ramp"]=true,'
+            assert guard in source,"Ramp rail type not found"
+            constants.write_text(source.replace(guard,"",1))
         if args.mutation=="unpaired-signal":
             worker=mod/"scripts/worker.lua"
             source=worker.read_text()
@@ -87,7 +98,7 @@ def main():
         fixtures=mod/"test-fixtures";fixtures.mkdir()
         shutil.copy2(ROOT/"tests/fixtures/rail_loop.lua",fixtures/"rail_loop.lua")
         shutil.copy2(ROOT/"tests/circuit_stock.lua",fixtures/"circuit_stock.lua")
-        source=(ROOT/"tests"/("engine.lua" if scenario.startswith("engine") else "depot_module.lua" if scenario.startswith("module-") else "filters.lua" if scenario=="filters" else "singleton.lua" if scenario=="singleton" else "concurrency.lua")).read_text()
+        source=(ROOT/"tests"/("elevated.lua" if scenario=="elevated" else "engine.lua" if scenario.startswith("engine") else "depot_module.lua" if scenario.startswith("module-") else "filters.lua" if scenario=="filters" else "singleton.lua" if scenario=="singleton" else "concurrency.lua")).read_text()
         if scenario.startswith("module-"):source="local native_player=true;local heading="+str({"module-north":0,"module-east":4,"module-south":8,"module-west":12}[scenario])+"\n"+source
         if scenario.startswith("engine"):source="local north="+str(scenario=="engine-north").lower()+";local stopped="+str(scenario=="engine-stop").lower()+"\n"+source
         if scenario.startswith("concurrency"):source="local keep_both="+str(scenario=="concurrency-keep").lower()+"\n"+source
@@ -95,7 +106,7 @@ def main():
         with (mod/"data.lua").open("a") as stream:
             stream.write('\nassert(data.raw.locomotive["ct-construction-locomotive"].wheels,"Construction locomotive lost native bogies and couplers")\nassert(data.raw["cargo-wagon"]["ct-construction-wagon"].wheels,"Construction wagon lost native bogies and couplers")\n')
             stream.write('\ndata:extend{{type="item",name="ct-test-perishable-fuel",icon="__base__/graphics/icons/solid-fuel.png",icon_size=64,stack_size=100,fuel_categories={"chemical"},fuel_value="20MJ",spoil_ticks=360000,spoil_result="wood"}}\n')
-        (mods/"mod-list.json").write_text(json.dumps({"mods":[{"name":"base","enabled":True},{"name":info["name"],"enabled":True},{"name":"quality","enabled":True},{"name":"recycler","enabled":True}]+[{"name":n,"enabled":False} for n in ("space-age","elevated-rails")]}))
+        (mods/"mod-list.json").write_text(json.dumps({"mods":[{"name":"base","enabled":True},{"name":info["name"],"enabled":True},{"name":"quality","enabled":True},{"name":"recycler","enabled":True}]+[{"name":"elevated-rails","enabled":scenario=="elevated"},{"name":"space-age","enabled":False}]}))
         config=work/"config.ini";config.write_text(f"[path]\nread-data={BINARY.parents[2]/'data'}\nwrite-data={write}\n[other]\ncheck-updates=false\n")
         base=[str(BINARY),"--config",str(config),"--mod-directory",str(mods)]
         try:
@@ -144,6 +155,11 @@ def main():
             output=live_log.read_text();logs.append(output)
             print("\n".join(l for l in output.splitlines() if "CT_TEST" in l),flush=True)
             if args.mutation:
+                if args.mutation.startswith("elevated-"):
+                    expected="Elevated rail attempted without support" if args.mutation=="elevated-support" else "CT_TEST progress"
+                    assert expected in output and not marker.exists(),output[-8000:]
+                    print("CT_MUTATION rejected "+args.mutation,flush=True)
+                    return
                 if args.mutation.startswith("filters-"):
                     expected="Rail reservation disagrees with category filter" if args.mutation=="filters-reservation" else "Excluded item loaded"
                     assert expected in output and not marker.exists(),output[-8000:]

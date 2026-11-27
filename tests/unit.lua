@@ -82,7 +82,7 @@ reset()
 storage.ct.frontier_order={};storage.ct.frontiers={};storage.ct.ghosts={};storage.ct.path_budget=1;storage.ct.dirty={};storage.ct.dirty_head=1
 for id=1,65 do storage.ct.frontier_order[id]=id end
 local rail={valid=true}
-storage.ct.ghosts[65]={entity={valid=true},owner=1,surface=1}
+storage.ct.ghosts[65]={entity={valid=true,ghost_name="straight-rail"},owner=1,surface=1}
 storage.ct.frontiers[65]={anchors={{rail=rail,direction=0}}}
 local calls=0
 game.train_manager={request_train_path=function() calls=calls+1;return {found_path=false} end}
@@ -100,7 +100,7 @@ reset()
 storage.ct.frontier_order={};storage.ct.frontiers={};storage.ct.ghosts={};storage.ct.path_budget=1;storage.ct.dirty={};storage.ct.dirty_head=1
 for id=1,16 do
  storage.ct.frontier_order[id]=id
- storage.ct.ghosts[id]={entity={valid=true},owner=1,surface=1}
+ storage.ct.ghosts[id]={entity={valid=true,ghost_name="straight-rail"},owner=1,surface=1}
  storage.ct.frontiers[id]={anchors={{rail={valid=true,index=id},direction=0}}}
 end
 storage.ct.frontiers[16].anchors[2]={rail={valid=true,index=17},direction=0}
@@ -303,6 +303,42 @@ do
   if state=="travelling" then assert(d.state=="paused" and not d.enabled,"Moving worker ignored manual takeover") end
  end
  print("CT_UNIT SUCCESS: phase-specific refill and manual takeover before moving construction")
+end
+
+do
+ -- With elevated-rails, ramps and supports get their own categories and wait rules.
+ reset()
+ local saved={}
+ for _,name in ipairs{"scripts.constants","scripts.categories"} do saved[name]=package.loaded[name];package.loaded[name]=nil end
+ prototypes={item={coal={fuel_value=4000000},rail={localised_name="Rail"},["rail-ramp"]={localised_name="Ramp"},["rail-support"]={localised_name="Support"}}}
+ local EC=require("scripts.constants")
+ local Cat=require("scripts.categories")
+ local inventory=assert(loadfile("scripts/inventory.lua"))()
+ assert(EC.targets["rail-ramp"]==10 and EC.targets["rail-support"]==40,"Elevated targets missing with elevated-rails")
+ assert(Cat.key("rail-ramp")=="rail-ramp" and Cat.key("elevated-curved-rail-a")=="rail" and Cat.key("rail-support")=="rail-support","Wrong elevated categories")
+ local old={categories={rail=false},targets={rail=400}}
+ Cat.initialize(old)
+ assert(old.categories.rail==false and old.categories["rail-ramp"]==true and old.targets["rail-ramp"]==10 and old.targets["rail-support"]==40,"Old depot not migrated")
+ local counts={rail=400,["rail-ramp"]=0,["rail-support"]=3}
+ local cargo={get_item_count=function(item) return counts[type(item)=="table" and item.name or item] or 0 end}
+ local planned={["rail-ramp"]=0,["rail-support"]=5}
+ local scans=0
+ game.surfaces[1].count_entities_filtered=function(filter) scans=scans+1;return planned[filter.ghost_name] or 0 end
+ local loco={valid=true,burner={remaining_burning_fuel=0},get_fuel_inventory=function() return {} end,get_burnt_result_inventory=function() end}
+ local depot={surface_index=1,force_index=1,wagon={valid=true,get_inventory=function() return cargo end},head=loco,rear=loco,fuel_target=0,
+  targets={rail=400,["rail-ramp"]=10,["rail-support"]=40}}
+ storage.ct.frontier_order={1}
+ assert(not inventory.ready(depot),"Left with fewer supports than planned")
+ counts["rail-support"]=5
+ assert(inventory.ready(depot),"Waited for supports beyond the planned ghosts")
+ depot.targets["rail-support"]=4;counts["rail-support"]=4
+ assert(inventory.ready(depot),"Waited for supports beyond the loading target")
+ planned["rail-support"]=50;assert(inventory.ready(depot) and scans==2,"Planned ghosts recounted every tick")
+ storage.ct.frontier_order={};depot.track_demand=nil;counts["rail-support"]=0
+ assert(inventory.ready(depot),"Waited for supports with no rail left to build")
+ for name,module in pairs(saved) do package.loaded[name]=module end
+ prototypes=nil
+ print("CT_UNIT SUCCESS: elevated categories, migration and support departure rule")
 end
 
 do

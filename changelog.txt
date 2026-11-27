@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-11-26
+  Features:
+    - Build elevated rails and rail ramps, going up and down, when the Elevated Rails mod is active.
+    - Build the planned rail supports from the wagon before each elevated rail that needs them.
+    - Build rail signals on elevated track.
+    - Add ramp and support categories to the depot panel, with their own loading targets (10 ramps,
+      40 supports), shown only with Elevated Rails.
+  Changes:
+    - With rails left to build, wait at the depot for ramps and supports up to the smaller of their
+      loading target and the planned ghosts.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.1
 Date: 2026-11-23
   Changes:
