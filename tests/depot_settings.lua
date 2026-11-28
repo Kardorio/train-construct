@@ -215,7 +215,7 @@ local function sanitize()
  check(clean.circuit.read_contents==false and clean.circuit.read_empty_slots==nil and clean.circuit.enabled==nil,"bad circuit flags")
  for _,bad in pairs{true,"bad",4} do
   clean=assert(S.decode{[S.tag]={version=1,categories=bad,targets=bad,circuit=bad}})
-  check(clean.targets.rail==400 and clean.categories.rail,"bad nested tables")
+  check(clean.targets.rail==500 and clean.categories.rail,"bad nested tables")
  end
  mark("sanitize versions, types, finite bounds, zero, fractions, whitelist SUCCESS")
 end

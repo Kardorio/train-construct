@@ -98,6 +98,19 @@ for _,horizontal in ipairs{false,true} do
  end
 end
 data:extend(barriers)
+-- Hidden emitter of the "what blocks the depot" signal, wired by script to the
+-- depot's own connectors on the colours chosen in the depot panel.
+local signals=table.deepcopy(data.raw["constant-combinator"]["constant-combinator"])
+signals.name="ct-depot-signals"
+signals.minable=nil;signals.placeable_by=nil;signals.next_upgrade=nil;signals.fast_replaceable_group=nil
+signals.flags={"not-blueprintable","not-deconstructable","not-on-map","not-rotatable","placeable-off-grid","not-upgradable","not-in-kill-statistics"}
+signals.collision_box={{-0.1,-0.1},{0.1,0.1}};signals.collision_mask={layers={}}
+signals.selection_box=nil;signals.selectable_in_game=false;signals.hidden_in_factoriopedia=true;signals.hidden=true
+signals.sprites=nil;signals.activity_led_sprites=nil;signals.circuit_connector_sprites=nil
+signals.draw_circuit_wires=false;signals.circuit_wire_max_distance=0
+signals.corpse=nil;signals.dying_explosion=nil;signals.damaged_trigger_effect=nil
+signals.created_smoke=nil;signals.working_sound=nil;signals.open_sound=nil;signals.close_sound=nil
+data:extend{signals}
 local locomotive = table.deepcopy(data.raw.locomotive.locomotive)
 local train_graphics=require("prototypes.train-graphics")
 locomotive.pictures=train_graphics.picture("locomotive")

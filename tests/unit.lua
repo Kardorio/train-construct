@@ -63,7 +63,7 @@ package.loaded["scripts.factory"]={damage=F.damage,at_home=function() return fal
  for id,owner in pairs(storage.ct.claims) do if owner==depot.id then storage.ct.claims[id]=nil end end
 end}
 package.loaded["scripts.worker"]=nil
-package.loaded["scripts.obstacles"]={can_place=function(_,ghost) return ghost.can_place~=false end}
+package.loaded["scripts.obstacles"]={can_place=function(_,ghost) return ghost.can_place~=false end,placeable=function(_,ghost) return ghost.can_place~=false end,clearance=function() end}
 local W=require("scripts.worker")
 for _,state in ipairs{"obstacle","no-path","contact"} do
  reset()
@@ -265,7 +265,8 @@ do
  defines.inventory={cargo_wagon=1}
  local inventory=assert(loadfile("scripts/inventory.lua"))()
  local counts={rail=200}
- local cargo={get_item_count=function(item) return counts[type(item)=="table" and item.name or item] or 0 end}
+ local cargo={get_item_count=function(item) return counts[type(item)=="table" and item.name or item] or 0 end,
+  get_contents=function() local out={} for name,count in pairs(counts) do if count>0 then out[#out+1]={name=name,quality="normal",count=count} end end return out end}
  prototypes={item={coal={fuel_value=4000000},rail={localised_name="Rail"},["rail-signal"]={localised_name="Signal"}}}
  local loco={valid=true,burner={remaining_burning_fuel=0},get_fuel_inventory=function() return {} end,get_burnt_result_inventory=function() end}
  local depot={wagon={valid=true,get_inventory=function() return cargo end},head=loco,rear=loco,fuel_target=0,targets={rail=200,["rail-signal"]=2}}
@@ -320,7 +321,8 @@ do
  Cat.initialize(old)
  assert(old.categories.rail==false and old.categories["rail-ramp"]==true and old.targets["rail-ramp"]==10 and old.targets["rail-support"]==40,"Old depot not migrated")
  local counts={rail=400,["rail-ramp"]=0,["rail-support"]=3}
- local cargo={get_item_count=function(item) return counts[type(item)=="table" and item.name or item] or 0 end}
+ local cargo={get_item_count=function(item) return counts[type(item)=="table" and item.name or item] or 0 end,
+  get_contents=function() local out={} for name,count in pairs(counts) do if count>0 then out[#out+1]={name=name,quality="normal",count=count} end end return out end}
  local planned={["rail-ramp"]=0,["rail-support"]=5}
  local scans=0
  game.surfaces[1].count_entities_filtered=function(filter) scans=scans+1;return planned[filter.ghost_name] or 0 end
@@ -339,6 +341,52 @@ do
  for name,module in pairs(saved) do package.loaded[name]=module end
  prototypes=nil
  print("CT_UNIT SUCCESS: elevated categories, migration and support departure rule")
+end
+
+do
+ -- Landfill and cliff explosives are loaded to their target but never awaited.
+ reset()
+ local saved={}
+ for _,name in ipairs{"scripts.constants","scripts.categories"} do saved[name]=package.loaded[name];package.loaded[name]=nil end
+ prototypes={item={coal={fuel_value=4000000},rail={localised_name="Rail"},landfill={localised_name="Landfill"},["cliff-explosives"]={localised_name="Explosives"}}}
+ local EC=require("scripts.constants")
+ local Cat=require("scripts.categories")
+ local inventory=assert(loadfile("scripts/inventory.lua"))()
+ assert(EC.targets.landfill==200 and EC.targets["cliff-explosives"]==10,"Clearing targets missing")
+ assert(Cat.key("landfill")=="landfill" and Cat.key("cliff-explosives")=="cliff-explosives","Wrong clearing categories")
+ local old={categories={rail=true},targets={rail=400}}
+ Cat.initialize(old)
+ assert(old.categories.landfill and old.categories["cliff-explosives"] and old.targets.landfill==200,"Old depot not migrated to clearing categories")
+ local counts={rail=400}
+ local cargo={get_item_count=function(item) return counts[type(item)=="table" and item.name or item] or 0 end,
+  get_contents=function() local out={} for name,count in pairs(counts) do if count>0 then out[#out+1]={name=name,quality="normal",count=count} end end return out end}
+ game.surfaces[1].count_entities_filtered=function(filter) error("optional items must not scan ghosts: "..tostring(filter.ghost_name)) end
+ local loco={valid=true,burner={remaining_burning_fuel=0},get_fuel_inventory=function() return {} end,get_burnt_result_inventory=function() end}
+ local depot={surface_index=1,force_index=1,wagon={valid=true,get_inventory=function() return cargo end},head=loco,rear=loco,fuel_target=0,
+  targets={rail=400,landfill=50,["cliff-explosives"]=10}}
+ storage.ct.frontier_order={1}
+ assert(inventory.ready(depot),"Departure waited for landfill or explosives")
+ depot.missing={name="cliff-explosives",category="cliff-explosives",quality="normal",count=1}
+ assert(not inventory.ready(depot),"Missing explosive after a site shortage not awaited")
+ counts["cliff-explosives"]=1
+ assert(inventory.ready(depot),"Explosive shortage not cleared by loading")
+ counts.wood=40
+ assert(not inventory.ready(depot),"Left with site products still in the wagon")
+ counts.wood=0
+ -- Missing items: every active category short of target, plus a site shortage.
+ game.forces={}
+ depot.categories={["cliff-explosives"]=false}
+ counts["cliff-explosives"]=0;counts.rail=150;counts.landfill=20
+ local wanted=inventory.requests(depot)
+ assert(wanted["rail:normal"].count==250 and wanted["landfill:normal"].count==30,"Missing items not computed from targets")
+ assert(wanted["cliff-explosives:normal"].count==1,"Site shortage missing from requests")
+ depot.missing=nil
+ assert(inventory.requests(depot)["cliff-explosives:normal"]==nil,"Disabled category requested")
+ counts.rail=400;counts.landfill=50
+ assert(next(inventory.requests(depot))==nil,"Requests left when every target is met")
+ for name,module in pairs(saved) do package.loaded[name]=module end
+ prototypes=nil
+ print("CT_UNIT SUCCESS: landfill and explosives are optional at departure")
 end
 
 do

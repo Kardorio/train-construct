@@ -94,7 +94,7 @@ I.low_fuel=function(d)
   -- before the independent payment guard. Fuel behavior remains native.
   local joint=test.anchor.get_rail_end(test.direction).location.position
   check(G.rail_contact(d.head,joint) or G.rail_contact(d.rear,joint),"payment fixture has no native contact")
-  test.blocker=blocked_position(d,test.ghost,"tree-01");test.blocker_health=test.blocker.health
+  test.blocker=blocked_position(d,test.ghost,"wooden-chest");test.blocker_health=test.blocker.health
   test.phase="blocked";test.start=game.tick
   test.head={x=d.head.position.x,y=d.head.position.y};test.rear={x=d.rear.position.x,y=d.rear.position.y}
   mark("obstacle inserted at native payment boundary")
@@ -105,13 +105,16 @@ local cases={}
 local function add(kind,name,marked,curve)
  if obstacles_case=="all" or obstacles_case==kind then cases[#cases+1]={kind=kind,name=name,marked=marked,curve=curve} end
 end
--- 012-AC1/AC3: marked entities remain physical obstacles, including curves.
+-- 012-AC1/AC3: marked buildings remain physical obstacles, including curves.
+-- Trees and rocks are cleared by the train itself, marked or not.
 for _,curve in ipairs{false,true} do
- for _,name in ipairs{"tree-01","big-rock","huge-rock","wooden-chest"} do
-  for _,marked in ipairs{false,true} do add("static",name,marked,curve) end
+ for _,marked in ipairs{false,true} do add("static","wooden-chest",marked,curve) end
+ for _,name in ipairs{"tree-01","big-rock","huge-rock"} do
+  for _,marked in ipairs{false,true} do add("clear",name,marked,curve) end
  end
 end
-for _,kind in ipairs{"dynamic","payment","fork","neighbor","guards"} do add(kind,"tree-01",false,false) end
+for _,kind in ipairs{"dynamic","payment","fork","guards"} do add(kind,"wooden-chest",false,false) end
+add("neighbor","tree-01",false,false)
 local function begin(index)
  local case=cases[index]
  if not case then
@@ -138,6 +141,11 @@ local function begin(index)
   test.blocker=blocked_position(d,g,case.name,test.alternative);test.blocker_health=test.blocker.health
   if case.marked then check(test.blocker.order_deconstruction(game.forces.player),"deconstruction mark rejected") end
   test.phase="blocked"
+ elseif case.kind=="clear" then
+  test.blocker=blocked_position(d,g,case.name)
+  if case.marked then check(test.blocker.order_deconstruction(game.forces.player),"deconstruction mark rejected") end
+  check(O.can_place(d,g),"clearable obstacle reported as permanent")
+  test.phase="clearing"
  elseif case.kind=="neighbor" then
   test.neighbor=assert(s.create_entity{name="tree-01",position={g.position.x,g.position.y+8}})
   test.neighbor_health=test.neighbor.health
@@ -174,6 +182,9 @@ local function finish(test,d)
  check(rail_total(d)==100-(alternative and test.alt_cost or test.cost),"rail stocks do not match exact native cost")
  if test.neighbor then check(test.neighbor.valid and test.neighbor.health==test.neighbor_health,"neighbor destroyed or damaged") end
  if alternative then check(test.blocker.valid and test.blocker.health==test.blocker_health and test.ghost.valid,"fork damaged blocked branch") end
+ if cases[test.index].kind=="clear" then
+  check(not test.blocker.valid and (d.cleared or 0)>=1,"train did not clear the obstacle itself")
+ end
  mark("SUCCESS "..test.index.." "..cases[test.index].kind.." real rail + exact stock + health")
  W.pause(d)
  game.delete_surface(test.surface)

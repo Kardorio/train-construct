@@ -15,7 +15,7 @@ Les côtés de l'atelier empêchent de poser d'autres machines sur le bâtiment.
 3. Choisir un terrain libre sur terre. Tenir le dépôt en main et utiliser **R avant la pose** pour orienter sa voie nord-sud ou est-ouest ; les quatre directions cardinales sont possibles.
 4. Poser le module sans préparer de voie. Il génère quinze rails, deux locomotives, le wagon central, le quai et son stock intégré au bâtiment. L'objet inclut le coût des quinze rails internes. Un placement invalide est refusé et remboursé dans sa qualité. Une seconde pose sur la même planète est refusée.
 5. Avec des rails vanilla, prolonger les **deux extrémités sélectionnables** et raccorder le module au réseau dans les deux sens. Aucun raccord extérieur n'est créé automatiquement. La rotation du bâtiment est verrouillée après sa pose.
-6. Ouvrir le bâtiment, **y déposer les matériaux et le carburant** dans son stock de 100 emplacements, puis cocher les catégories à construire et régler les objectifs de chargement. Valeurs initiales : **400 rails, 50 signaux, 50 signaux chaînés, 10 arrêts et une réserve de carburant équivalant à 100 charbons (50 par locomotive)**, plus 10 rampes et 40 piliers avec les rails surélevés. Une catégorie décochée ne conditionne pas le départ.
+6. Ouvrir le bâtiment, **y déposer les matériaux et le carburant** dans son stock de 100 emplacements, puis cocher les catégories à construire et régler les objectifs de chargement. Valeurs initiales : **500 rails, 50 signaux, 50 signaux chaînés, 10 arrêts et une réserve de carburant équivalant à 100 charbons (50 par locomotive)**, plus 10 rampes et 40 piliers avec les rails surélevés. Une catégorie décochée ne conditionne pas le départ.
 7. Poser un blueprint ferroviaire raccordé à des rails réels accessibles. Le train cherche son chantier et démarre lorsque son chargement est prêt.
 
 Cliquer sur le bâtiment ouvre l'inventaire natif de 100 emplacements et le panneau du train. Des bras peuvent alimenter ce même stock le long du côté extérieur de l'atelier, jusque vers les deux extrémités. Le wagon central possède son propre stock de 100 emplacements. Le chargement automatique accepte les carburants compatibles avec les locomotives, y compris ceux des mods et leurs qualités. La réserve est comptée en énergie, en incluant le combustible déjà en cours de consommation ; un carburant plus puissant demande moins d’objets. Le panneau indique les matériaux ou la réserve d’énergie manquants au départ.
@@ -44,6 +44,16 @@ Avec le mod `elevated-rails`, le train construit aussi les rampes et les quatre 
 
 Rails, rampes et piliers passent avant les signaux et les arrêts. Au départ du dépôt, rampes et piliers sont attendus jusqu'au plus petit entre leur quantité cible et les fantômes prévus ; un manque pendant la pose ramène le train au quai puis le chantier reprend au même point. Les signaux de la voie surélevée sont posés par le circuit habituel des accessoires. Les arrêts ne se posent pas sur une voie surélevée et le dépôt reste au sol.
 
+## Dégagement de la voie et remblai
+
+Quand un rail au sol, une rampe ou un pilier est bloqué, le train dégage lui-même son emprise avant de le poser, un élément par étape :
+
+- les **fantômes de tuiles** prévus sous le rail (remblai posé automatiquement par le jeu sur l'eau, ou contenu du blueprint) sont posés depuis le wagon, catégorie **Remblai** ;
+- les **falaises** sont détruites avec un **explosif pour falaises** pris dans le wagon, catégorie **Explosifs pour falaises** ;
+- les **arbres et rochers** sont abattus sans objet. Le bois, la pierre et les autres produits (mousse Py, minerais) vont dans le **wagon**, qui partage ses 100 emplacements avec les matériaux ; rien n'est détruit. Si le wagon est plein, le train rentre décharger avant de continuer. Au quai, tout ce qui n'est pas un matériau de chantier est déchargé du wagon vers le stock du dépôt, et le départ attend que le wagon soit vidé de ces produits, comme pour les cendres des locomotives (des bras peuvent vider le stock).
+
+Rien n'est réservé : les robots peuvent toujours poser ces tuiles et retirer ces obstacles, sur le tracé comme ailleurs, et le premier arrivé fait le travail. Seul ce qui touche l'emprise du rail à poser est retiré par le train. Les autres obstacles (bâtiments, véhicules, eau sans remblai prévu) restent une attente de dégagement. Remblai (cible 200) et explosifs (cible 10) sont chargés jusqu'à leur cible sans retarder le départ ; un manque sur le chantier ramène le train au quai puis le chantier reprend au même point. Décocher la catégorie laisse ce travail aux robots. Les catégories Remblai et Explosifs pour falaises n'apparaissent qu'une fois leur recette recherchée ; avant cela, le train n'y touche pas.
+
 ## Copier les réglages du dépôt
 
 Un blueprint du dépôt conserve les catégories de construction, leurs quantités cibles, la réserve de carburant, la réservation des robots et les options de lecture du stock. Le copier-coller natif de réglages applique les mêmes paramètres ; les autres tags du blueprint restent préservés.
@@ -53,6 +63,13 @@ Le dépôt reconstruit avec ces réglages commence **en pause** : cliquer sur **
 ## Lecture du stock par réseau logique
 
 Relier directement le bâtiment avec un fil rouge ou vert à un poteau ou un circuit. Le connecteur se trouve côté atelier et suit les quatre orientations. La lecture native du contenu est activée lors de la première mise à jour du dépôt ; son réglage reste ensuite mémorisé. Chaque réseau reçoit les quantités réelles et leurs qualités présentes dans le stock du dépôt. Les contenus du wagon et des locomotives sont exclus. Ce raccordement sert uniquement à lire le stock : les signaux reçus ne démarrent, ne mettent en pause et ne rappellent pas le train.
+
+**Bloc Circuit du panneau.** Comme dans Train Foundry, deux lignes avec chacune une case d'activation et ses couleurs **R** / **V** :
+
+- **Contenu du stock** pilote la lecture native du bâtiment ; elle reste synchronisée avec « Lire le contenu » et « Sortie » du panneau natif.
+- **Éléments manquants** envoie, pour chaque catégorie active et débloquée, stock cible − (stock du dépôt + wagon). S'y ajoutent le carburant qui manque pour la réserve de départ, en objets (le carburant compatible le plus présent dans le stock, sinon du charbon), et un manque rencontré sur le chantier, par exemple un rail d'une autre qualité. Désactivé par défaut.
+
+Choisir des couleurs différentes pour les deux lignes évite qu'elles s'additionnent. Les deux réglages sont conservés par les blueprints et la copie de réglages.
 
 ## Construction et retour au dépôt
 
@@ -75,6 +92,8 @@ Un ghost ferroviaire isolé n’est pas un chantier accessible. Les arbres, roch
 Le réglage du bâtiment réserve uniquement les **catégories activées parmi les rails, rampes, signaux, signaux chaînés et arrêts pris en charge, sur toute la même planète/surface pour la même force**. Les boutons verts indiquent les catégories activées et les rouges celles laissées aux robots. La réservation est activée par défaut après la pose réelle du bâtiment et peut être désactivée.
 
 Dans une ancienne sauvegarde avec plusieurs bâtiments, l’exclusion reste active tant qu’au moins l’un d’eux la demande. À la dernière désactivation ou au retrait du dernier bâtiment demandeur, les ghosts sont restitués progressivement aux robots. Un robot déjà en route est autorisé à finir sa pose.
+
+Les ghosts réservés restent supprimables au **planificateur de déconstruction**, y compris en vue satellite et avec ses filtres (par exemple « fantômes uniquement ») : la sélection du joueur est rejouée sur la force technique. Le clic droit sur un ghost réservé isolé n'est en revanche pas pris en charge ; utiliser le planificateur.
 
 Le mod conserve de vrais ghosts dans une force technique amie de leur propriétaire. La copie native de blueprint, les robots de réseau et les robots personnels ont été exercés. L’édition complète des plans, les fils, les upgrades et les interactions avec d’autres mods restent à qualifier.
 

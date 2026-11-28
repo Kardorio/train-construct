@@ -33,14 +33,16 @@ function I.cost(ghost, inventory)
   end
  end
 end
-function I.revive(depot, ghost)
+-- Tile ghosts are named after their tile, so they pass their category explicitly.
+function I.revive(depot, ghost, category)
  local inventory=I.cargo(depot)
  if not inventory or not ghost.valid then return nil,"missing" end
- if not Categories.allowed(depot,ghost.ghost_name) then return nil,"excluded" end
+ local key=Categories.key(category or ghost.ghost_name)
+ if not Categories.allowed(depot,key) then return nil,"excluded" end
  local cost=I.cost(ghost,inventory)
  if not cost then
   local options=ghost.ghost_prototype.items_to_place_this
-  if options and options[1] then depot.missing={name=options[1].name,category=Categories.key(ghost.ghost_name),quality=ghost.quality.name,count=options[1].count} end
+  if options and options[1] then depot.missing={name=options[1].name,category=key,quality=ghost.quality.name,count=options[1].count} end
   return nil,"materials"
  end
  local taken=inventory.remove(cost)
@@ -51,8 +53,11 @@ function I.revive(depot, ghost)
  local old_force=ghost.force
  ghost.force=game.forces[depot.force_index]
  -- Overflow is the source of truth; the first return value must not be credited again.
- local _,real=ghost.revive{overflow=depot.recovery,raise_revive=true}
- if not real or not real.valid then
+ local tile=ghost.type=="tile-ghost"
+ local collided,real=ghost.revive{overflow=depot.recovery,raise_revive=true}
+ -- A revived tile has no entity: success is only reported by the first value.
+ if tile and collided~=nil then real=true end
+ if not real or (not tile and not real.valid) then
   local restored=inventory.insert(cost)
   if restored<cost.count then depot.recovery.insert{name=cost.name,quality=cost.quality,count=cost.count-restored} end
   if ghost.valid then ghost.force=old_force end
@@ -178,12 +183,37 @@ function I.unload_burnt(depot)
  end
  return I.burnt_empty(depot)
 end
+-- Anything in the wagon that is not a construction material: wood, stone and
+-- moss from cleared obstacles, or whatever a player dropped in.
+local function extra(depot,name)
+ return not C.targets[name] and not (depot.missing and depot.missing.name==name)
+end
+function I.extras_empty(depot)
+ local cargo=I.cargo(depot)
+ if not cargo then return true end
+ for _,item in pairs(cargo.get_contents()) do
+  if extra(depot,item.name) then return false end
+ end
+ return true
+end
+local function unload_extras(depot,source,cargo)
+ for i=1,#cargo do
+  local stack=cargo[i]
+  if stack.valid_for_read and extra(depot,stack.name) then
+   local inserted=source.insert(stack)
+   if inserted==stack.count then stack.clear()
+   elseif inserted>0 then stack.count=stack.count-inserted end
+  end
+ end
+end
 function I.load(depot)
  if not (depot.entity and depot.entity.valid) then return false end
  local source=I.stock(depot)
  if not source then return false end
  local target=I.cargo(depot)
  if not target then return false end
+ -- First free the wagon slots taken by site products.
+ unload_extras(depot,source,target)
  for name,count in pairs(depot.targets) do
   if Categories.allowed(depot,name) then I.transfer(source,target,name,"normal",math.max(0,count-target.get_item_count{name=name,quality="normal"})) end
  end
@@ -193,6 +223,18 @@ function I.load(depot)
  end
  load_fuel(depot,source)
  if Categories.allowed(depot,"rail") then I.transfer(depot.recovery,target,"rail","normal",depot.recovery.get_item_count("rail")) end
+ -- Overflow from revived ghosts, and any other leftover, goes to the stock.
+ local recovery=depot.recovery
+ if recovery and recovery.valid then
+  for i=1,#recovery do
+   local stack=recovery[i]
+   if stack.valid_for_read then
+    local inserted=source.insert(stack)
+    if inserted==stack.count then stack.clear()
+    elseif inserted>0 then stack.count=stack.count-inserted end
+   end
+  end
+ end
  I.unload_burnt(depot)
  return true
 end
@@ -223,15 +265,66 @@ local function track_demand(depot)
  if reserved and game.forces[reserved] then forces[2]=reserved end
  local counts={}
  for name in pairs(C.targets) do
-  if name~="rail" and not C.accessory_types[name] then
+  if name~="rail" and not C.accessory_types[name] and not C.optional[name] then
    counts[name]=surface and surface.count_entities_filtered{ghost_name=name,force=forces} or 0
   end
  end
  depot.track_demand={tick=game.tick,counts=counts}
  return counts
 end
+-- What the depot lacks to fill the train to its targets, for the circuit network:
+-- every active category short of target counting depot stock and wagon, a site
+-- shortage of another quality, and the fuel for the departure reserve as items.
+function I.requests(depot)
+ local stock,cargo=I.stock(depot),I.cargo(depot)
+ local function have(name,quality)
+  local filter={name=name,quality=quality}
+  return (stock and stock.get_item_count(filter) or 0)+(cargo and cargo.get_item_count(filter) or 0)
+ end
+ local out={}
+ local function want(name,quality,count)
+  local key=name..":"..quality
+  local deficit=count-have(name,quality)
+  if deficit>0 and deficit>(out[key] and out[key].count or 0) then out[key]={name=name,quality=quality,count=deficit} end
+ end
+ for name,count in pairs(depot.targets or {}) do
+  if prototypes.item[name] and Categories.allowed(depot,name) and Categories.unlocked(depot.force_index,name) then want(name,"normal",count) end
+ end
+ local m=depot.missing
+ if m and prototypes.item[m.name] then want(m.name,m.quality or "normal",m.count) end
+ local energy,burner=0,nil
+ for _,loco in ipairs{depot.head,depot.rear} do
+  if usable(loco) then
+   burner=burner or loco.burner
+   energy=energy+math.max(0,departure_goal(depot,loco)-I.fuel_energy(loco))
+  end
+ end
+ if energy>0 and burner then
+  -- Fuel already waiting in the depot stock counts; the request names the
+  -- compatible fuel the stock holds most of, or coal.
+  local fuel,most="coal",-1
+  for _,item in pairs(stock and stock.get_contents() or {}) do
+   local prototype=prototypes.item[item.name]
+   if compatible(burner,prototype) then
+    energy=energy-item.count*prototype.fuel_value
+    if item.count>most then fuel,most=item.name,item.count end
+   end
+  end
+  local prototype=prototypes.item[fuel]
+  if energy>0 and prototype and prototype.fuel_value>0 then
+   local key=fuel..":normal"
+   local count=math.ceil(energy/prototype.fuel_value)
+   out[key]={name=fuel,quality="normal",count=count+(out[key] and out[key].count or 0)}
+  end
+ end
+ return out
+end
 function I.ready(depot)
  if not I.burnt_empty(depot) then return false,{"ct.burnt-full"} end
+ -- Like fuel residues, site products must all fit in the depot stock before leaving.
+ local recovery=depot.recovery
+ if recovery and recovery.valid and not recovery.is_empty() then return false,{"ct.recovery-full"} end
+ if not I.extras_empty(depot) then return false,{"ct.recovery-full"} end
  local cargo=I.cargo(depot)
  if not cargo then return false,{"ct.cargo-missing"} end
  local m=depot.missing
@@ -250,6 +343,7 @@ function I.ready(depot)
   -- the known ghosts, so a trickle never sends the train.
   local needed
   if name=="rail" then needed=rails and count or 0
+  elseif C.optional[name] then needed=0
   elseif not C.accessory_types[name] then needed=track and math.min(count,track[name] or 0) or 0
   else needed=demand and math.min(count,demand[name] or 0) or 0 end
   local deficit=needed-cargo.get_item_count{name=name,quality="normal"}

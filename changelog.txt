@@ -1,4 +1,30 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-11-28
+  Features:
+    - Clear trees and rocks blocking a planned rail, ramp or support before building it. The wood,
+      stone and other products go to the wagon, are unloaded into the depot stock at home and are
+      never voided; departure waits until the wagon is free of them.
+    - Destroy blocking cliffs with cliff explosives carried in the wagon.
+    - Build the planned tile ghosts (landfill) under and around a blocked rail, signal or train stop.
+    - Clear trees, rocks and cliffs blocking a planned signal or train stop as well.
+    - Add landfill and cliff explosive categories to the depot panel, loaded up to their target
+      (200 and 10) without delaying departure. None of this work is reserved: robots can still do it.
+    - Show the landfill and cliff explosive categories only once their recipe is researched.
+    - Add a Circuit block to the depot panel: stock contents (synchronised with the native output
+      setting) and missing items, each on its own red and/or green wire. Missing items are every
+      active category short of its target counting depot stock and wagon, plus the departure fuel
+      in items and any shortage found on site.
+  Changes:
+    - Name the depot station and the construction train in the language of the player who placed
+      the depot, with the depot icon, instead of "Construction #id" and map coordinates. Names
+      changed by a player are kept. When heading home through the stop's own direction, the train
+      targets the depot station, so the train overview shows it instead of rail coordinates.
+    - Raise the default rail loading target from 400 to 500. Existing depots keep their own targets.
+  Bugfixes:
+    - Reserved ghosts can be removed again with the deconstruction planner, including its filters
+      and in remote view.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.0
 Date: 2026-11-26
   Features:

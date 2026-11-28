@@ -79,7 +79,6 @@ function F.create(entity)
   rollback()
   return nil,"composition"
  end
- stop.backer_name="Construction #"..id
  if layout then for _,component in ipairs(layout.created) do created[#created+1]=component end end
  for _,e in ipairs(created) do e.minable_flag=false;state.components[e.unit_number]=id end
  local targets={}
@@ -211,6 +210,7 @@ function F.withdraw(depot,refund,origin)
  for _,rail in ipairs(depot.rails or {}) do if rail.valid then storage.ct.components[rail.unit_number]=nil;rail.destroy() end end
  D.clear_decor(depot)
  D.clear_barriers(depot)
+ Circuit.clear(depot)
  if depot.entity and depot.entity.valid then depot.entity.destroy() end
  if depot.refund then surface.spill_item_stack{position=depot.position,stack={name=C.depot,count=1,quality=depot.quality},allow_belts=false} end
  if depot.recovery.valid then depot.recovery.destroy() end

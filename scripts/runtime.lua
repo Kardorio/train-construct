@@ -9,6 +9,7 @@ local Categories=require("scripts.categories")
 local Circuit=require("scripts.circuit")
 local Tools=require("scripts.train-tools")
 local Settings=require("scripts.depot-settings")
+local Names=require("scripts.names")
 local Runtime={}
 function Runtime.initialize()
  R.initialize()
@@ -23,6 +24,7 @@ function Runtime.initialize()
    D.ensure_barriers(depot)
   end
   if depot.entity and depot.entity.valid and depot.bot_enabled then R.technical(depot.force_index) end
+  Names.migrate(depot)
  end
 end
 function Runtime.on_built(event)
@@ -51,6 +53,10 @@ function Runtime.on_built(event)
   else
    Settings.restore(depot,event.tags)
   end
+  depot.names_done=true
+  Names.default(depot,true)
+  local player=event.player_index and game.get_player(event.player_index) or entity.last_user
+  if player then Names.request(depot,player) end
   return depot
  elseif entity.type=="entity-ghost" then return R.register(entity)
  elseif C.rail_types[entity.name] then R.from_rail(entity) end
@@ -87,7 +93,10 @@ function Runtime.tick()
   end
   storage.ct.worker_cursor=cursor
  end
- if game.tick%30==0 then for _,player in pairs(game.connected_players) do Gui.update(player) end end
+ if game.tick%30==0 then
+  for _,depot in pairs(storage.ct.depots) do Circuit.update(depot);Names.tick(depot) end
+  for _,player in pairs(game.connected_players) do Gui.update(player) end
+ end
 end
 function Runtime.motion()
  for _,depot in pairs(storage.ct.depots) do W.motion(depot);Tools.update(depot) end
@@ -151,6 +160,35 @@ function Runtime.ghost_changed(event)
   R.rescan(entity.surface,entity.position)
  end
 end
+-- Reserved ghosts belong to a technical allied force that planners ignore. Replay
+-- the player's own selection, with its filters, on that force so they can be removed.
+function Runtime.deconstructed_area(event)
+ if event.alt then return end
+ local player=game.get_player(event.player_index)
+ local surface=event.surface
+ if not (player and surface and surface.valid) then return end
+ local owner=storage.ct.force_owner[player.force.index] or player.force.index
+ local index=storage.ct.forces[owner]
+ local technical=index and game.forces[index]
+ if not technical then return end
+ local planner
+ if event.stack and event.stack.valid and event.stack.valid_for_read and event.stack.is_deconstruction_item then planner=event.stack
+ elseif event.record and event.record.valid then planner=event.record end
+ if not planner then return end
+ -- A trees-and-rocks planner never removes ghosts: skip the round trip.
+ if planner.trees_and_rocks_only then return end
+ local ghosts=surface.find_entities_filtered{area=event.area,type="entity-ghost",force=technical}
+ if #ghosts==0 then return end
+ -- The engine only deconstructs for the player's own force: lend the ghosts
+ -- back for this one call, then reserve again those the filters kept. All of
+ -- it happens within the tick, so no robot can take them meanwhile.
+ for _,ghost in pairs(ghosts) do ghost.force=player.force end
+ local ok,message=pcall(planner.deconstruct_area,{surface=surface,force=player.force,area=event.area,by_player=player})
+ for _,ghost in pairs(ghosts) do
+  if ghost.valid and ghost.force~=technical then ghost.force=technical end
+ end
+ if not ok then error(message) end
+end
 function Runtime.forces_merging(event)
  local source=event.source.index
  for _,d in pairs(storage.ct.depots) do
@@ -172,6 +210,7 @@ function Runtime.forces_merged(event)
  end
  storage.ct.policy_cursor=1
 end
+Runtime.string_translated=Names.translated
 Runtime.gui=Gui
 Runtime.blueprint=Settings.blueprint
 Runtime.settings_pasted=Settings.pasted

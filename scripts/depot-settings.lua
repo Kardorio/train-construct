@@ -1,6 +1,7 @@
 local C=require("scripts.constants")
 local R=require("scripts.registry")
 local W=require("scripts.worker")
+local Circuit=require("scripts.circuit")
 local Settings={tag="construction-train-settings",version=1}
 
 local function compatible(entity)
@@ -36,7 +37,7 @@ function Settings.decode(tags)
  end
  if type(raw.circuit)=="table" then
   result.circuit={}
-  for _,name in ipairs{"read_contents","read_empty_slots"} do
+  for _,name in ipairs{"read_contents","read_empty_slots","request_red","request_green","contents_red","contents_green"} do
    if type(raw.circuit[name])=="boolean" then result.circuit[name]=raw.circuit[name] end
   end
  end
@@ -49,6 +50,13 @@ function Settings.encode(d)
  local control=d.entity.get_control_behavior()
  if control then
   result.circuit={read_contents=control.read_contents,read_empty_slots=control.read_empty_slots}
+  local networks=control.output_networks
+  if networks then result.circuit.contents_red=networks.red~=false;result.circuit.contents_green=networks.green~=false end
+ end
+ local request=d.request
+ if request and request.on and (request.red or request.green) then
+  result.circuit=result.circuit or {}
+  result.circuit.request_red=request.red==true;result.circuit.request_green=request.green==true
  end
  return result
 end
@@ -65,10 +73,18 @@ function Settings.restore(d,tags)
  if settings.circuit then
   local control=d.entity.get_or_create_control_behavior()
   if control then
-   for name,value in pairs(settings.circuit) do control[name]=value end
+   for _,name in ipairs{"read_contents","read_empty_slots"} do
+    if settings.circuit[name]~=nil then control[name]=settings.circuit[name] end
+   end
+   local c=settings.circuit
+   if control.output_networks~=nil and (c.contents_red~=nil or c.contents_green~=nil) then
+    control.output_networks={red=c.contents_red~=false,green=c.contents_green~=false}
+   end
    d.circuit_initialized=true
   end
  end
+ local wires=settings.circuit or {}
+ Circuit.set_request(d,wires.request_red or wires.request_green,wires.request_red,wires.request_green)
  return true
 end
 

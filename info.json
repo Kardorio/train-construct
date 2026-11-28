@@ -1,6 +1,6 @@
 {
   "name": "construction-train",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "title": "Construction Train",
   "author": "kardagan",
   "factorio_version": "2.1",
@@ -12,5 +12,5 @@
     "? pyalienlife",
     "? pypostprocessing"
   ],
-  "description": "Build railway blueprints with a dedicated construction train: rails, signals, train stops and automatic resupply."
+  "description": "Build railway blueprints with a dedicated construction train: rails, signals, train stops, track clearing and automatic resupply."
 }

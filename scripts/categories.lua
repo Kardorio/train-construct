@@ -8,6 +8,14 @@ function Categories.allowed(depot,name)
  local key=Categories.key(name)
  return C.targets[key]~=nil and (not depot.categories or depot.categories[key]~=false)
 end
+-- Landfill and cliff explosives only appear once their recipe is researched.
+function Categories.unlocked(force_index,name)
+ if not C.optional[name] then return true end
+ local force=game.forces[force_index]
+ local recipe=force and force.recipes[name]
+ if not recipe then return true end
+ return recipe.enabled
+end
 function Categories.initialize(depot)
  depot.categories=depot.categories or {}
  for name,count in pairs(C.targets) do

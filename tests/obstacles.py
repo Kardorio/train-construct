@@ -33,7 +33,7 @@ def copy_project(project):
 def mutate(mod, mutation):
     if mutation == "collision":
         path = mod / "scripts/obstacles.lua"
-        path.write_text("return {can_place=function() return true end}\n")
+        path.write_text("return {can_place=function() return true end,placeable=function() return true end}\n")
         return
     path = mod / "scripts/worker.lua"
     source = path.read_text()
@@ -146,7 +146,7 @@ def run(binary, project, work, case, mutation=None, persistence=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=("all", "static", "dynamic", "payment", "fork", "neighbor", "guards"), default="all")
+    parser.add_argument("--case", choices=("all", "static", "clear", "dynamic", "payment", "fork", "neighbor", "guards"), default="all")
     parser.add_argument("--mutation", action="store_true", help="also require rejection of four private mutants")
     parser.add_argument("--reload", action="store_true", help="also produce and reload a real blocked save")
     args = parser.parse_args()

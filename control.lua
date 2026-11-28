@@ -23,5 +23,7 @@ script.on_event(defines.events.on_object_destroyed,Runtime.object_destroyed)
 script.on_event({defines.events.on_player_rotated_entity,defines.events.on_player_flipped_entity,
  defines.events.on_blueprint_settings_pasted,defines.events.on_pre_ghost_deconstructed,
  defines.events.on_pre_ghost_upgraded},Runtime.ghost_changed)
+script.on_event(defines.events.on_player_deconstructed_area,Runtime.deconstructed_area)
+script.on_event(defines.events.on_string_translated,Runtime.string_translated)
 script.on_event(defines.events.on_forces_merging,Runtime.forces_merging)
 script.on_event(defines.events.on_forces_merged,Runtime.forces_merged)

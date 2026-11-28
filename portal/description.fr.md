@@ -2,7 +2,7 @@
 
 **Posez votre plan ferroviaire. Le train de chantier le construit.**
 
-Construction Train ajoute un atelier ferroviaire et son train de chantier bidirectionnel. Il suit le réseau que vous avez planifié, prolonge les voies réelles, installe les signaux et les arrêts, revient se ravitailler au dépôt et y attend une fois le chantier terminé.
+Construction Train ajoute un atelier ferroviaire et son train de chantier bidirectionnel. Il suit le réseau que vous avez planifié, dégage son passage, prolonge les voies réelles, installe les signaux et les arrêts, revient se ravitailler au dépôt et y attend une fois le chantier terminé.
 
 Pensé pour l'extension des grands réseaux ferroviaires et des bases en blocs.
 
@@ -22,7 +22,15 @@ Le train circule sur les rails réels et pose le prochain rail prévu lorsque so
 
 Les rails sont prioritaires. Les signaux et arrêts sont installés pendant les trajets compatibles ou lors d'un passage ultérieur. Un signal qui empêcherait le train de sortir ou de revenir est différé. Lorsque les matériaux manquent, le train retourne se ravitailler puis reprend le chantier.
 
-Les arbres, rochers et bâtiments doivent être dégagés par vous ou vos robots. Un rail obstrué met le chantier en attente ; le train réexamine le travail et reprend après dégagement. Une autre branche constructible peut être traitée entre-temps.
+## Dégager le passage
+
+Avant de poser un rail, une rampe ou un pilier bloqué, le train dégage lui-même son emprise :
+
+- il **pose le remblai** prévu sous la voie (le jeu le planifie automatiquement quand un plan passe sur l'eau) ;
+- il **détruit les falaises** avec des explosifs pour falaises embarqués ;
+- il **abat les arbres et rochers**. Le bois, la pierre et les autres produits (comme la mousse Pyanodon) vont dans le wagon, puis sont déchargés dans l'atelier au retour. Rien n'est détruit : si le wagon est plein, le train rentre le vider.
+
+Rien de tout cela n'est réservé : vos robots peuvent toujours faire ce travail, sur le tracé comme ailleurs. Les bâtiments et véhicules restent des obstacles : le chantier attend leur dégagement et le train reprend ensuite. Une autre branche constructible peut être traitée entre-temps.
 
 ## Choisir ce qu'il construit
 
@@ -33,22 +41,26 @@ Des filtres indépendants autorisent la construction :
 - Des signaux ferroviaires.
 - Des signaux ferroviaires chaînés.
 - Des arrêts de train.
+- Du remblai et des explosifs pour falaises, affichés une fois leur recherche faite.
 
 Vos blocs utilisent seulement des rails et des signaux ordinaires ? Cochez ces deux catégories. Les catégories exclues restent disponibles pour les robots de construction. Le train peut aussi installer uniquement les signaux ou les arrêts sur un réseau existant raccordé.
 
-Chaque catégorie possède sa propre quantité cible de chargement. La désactiver conserve sa cible et les objets déjà embarqués.
+Chaque catégorie possède sa propre quantité cible de chargement. La désactiver conserve sa cible et les objets déjà embarqués. Le remblai et les explosifs sont chargés jusqu'à leur cible sans retarder le départ ; s'il en manque sur le chantier, le train revient en chercher.
 
 ## Réserver le chantier ferroviaire au train
 
 Une option de l'atelier réserve les catégories ferroviaires sélectionnées au train de chantier **sur toute la surface, pour votre force**. Elle est activée par défaut à la pose de l'atelier. Les robots déjà en route peuvent terminer leur travail.
 
-Désactivez cette option pour rendre ces catégories aux robots. Les catégories exclues par les filtres restent toujours disponibles pour eux.
+Désactivez cette option pour rendre ces catégories aux robots. Les catégories exclues par les filtres restent toujours disponibles pour eux. Les fantômes réservés restent supprimables avec le **planificateur de déconstruction**, ses filtres compris, y compris en vue satellite.
 
-## Carburant, cendres et réseaux logiques
+## Carburant, déchargement et réseaux logiques
 
 - Les carburants compatibles avec les locomotives sont acceptés, y compris ceux des mods et les qualités. La réserve cible est calculée en énergie pour chaque locomotive.
-- Les deux locomotives déchargent leurs résidus, notamment les **cendres Pyanodon**, dans l'atelier lorsqu'elles sont au quai. Des bras peuvent les extraire. Si le stock est plein, le départ attend la fin du déchargement.
-- Les fils rouge et vert lisent le **stock de l'atelier**, qualités comprises. Les inventaires du wagon et des locomotives sont exclus ; les signaux logiques ne commandent pas le train.
+- Au quai, les locomotives déchargent leurs résidus, notamment les **cendres Pyanodon**, et le wagon tout ce qui n'est pas un matériau de chantier (bois, pierre…). Des bras peuvent les extraire de l'atelier. Si le stock est plein, le départ attend la fin du déchargement.
+- Le bloc **Circuit** du panneau envoie, chacun sur le fil rouge et/ou vert de votre choix :
+  - le **contenu du stock** de l'atelier, qualités comprises, synchronisé avec le réglage natif du bâtiment ;
+  - les **éléments manquants** : pour chaque catégorie active, ce qui manque pour atteindre sa cible (stock et wagon comptés), plus le carburant de départ et un éventuel manque du chantier. De quoi piloter un train de ravitaillement.
+- Les signaux logiques reçus ne commandent pas le train.
 
 ## Recherche et fabrication
 
@@ -63,7 +75,7 @@ Avec **Pyanodon Coal Processing ou Industry**, la recherche suit celle du ferrov
 
 ## Réglages et récupération
 
-Les plans de l'atelier mémorisent les filtres de construction, quantités cibles, réserve de carburant, réservation des robots et options de lecture logique. La copie des réglages et le clonage sont pris en charge. Un atelier reconstruit avec ces réglages attend en pause votre démarrage. Miner puis reposer un objet atelier ordinaire ne conserve pas les réglages.
+Les plans de l'atelier mémorisent les filtres de construction, quantités cibles, réserve de carburant, réservation des robots et réglages du bloc Circuit. La copie des réglages et le clonage sont pris en charge. Un atelier reconstruit avec ces réglages attend en pause votre démarrage. Miner puis reposer un objet atelier ordinaire ne conserve pas les réglages.
 
 Le panneau de l'atelier permet de démarrer, mettre en pause ou rappeler la machine. Pour récupérer l'ensemble, minez l'atelier ou demandez sa déconstruction par les robots. La récupération prend aussi en charge le train éloigné du dépôt et dépose les objets stockés près de leurs composants respectifs. Un occupant, un véhicule mobile ou un autre train sur la voie de l'atelier diffère cette récupération.
 
@@ -73,6 +85,6 @@ Avant de désinstaller, désactivez la réservation des robots ou récupérez l'
 
 **Factorio 2.1.24 ou ultérieur.** Interface française et anglaise. Aucun mod de contenu obligatoire.
 
-Prise en charge des rails vanilla au sol et surélevés, rampes et piliers, signaux ordinaires et chaînés, arrêts, qualités, ainsi que d'une adaptation dédiée des recettes et recherches Pyanodon. Le train utilise la recherche de chemin et la signalisation natives. Le plan doit être raccordé à une voie réelle accessible ; des fantômes isolés ne sont pas un chantier atteignable.
+Prise en charge des rails vanilla au sol et surélevés, rampes et piliers, signaux ordinaires et chaînés, arrêts, remblai, falaises, arbres et rochers, qualités, ainsi que d'une adaptation dédiée des recettes et recherches Pyanodon. Le train utilise la recherche de chemin et la signalisation natives. Le plan doit être raccordé à une voie réelle accessible ; des fantômes isolés ne sont pas un chantier atteignable.
 
-Avant chaque rail surélevé, le train pose les piliers prévus autour de lui ; rails, rampes et piliers passent avant les signaux et arrêts. Les travaux de terrain et constructions d'autres bâtiments sont hors périmètre actuel. La cohabitation avec les trains de production demande toujours un réseau et une signalisation adaptés. La réservation d'un très grand plan déjà posé peut prendre du temps.
+Avant chaque rail surélevé, le train pose les piliers prévus autour de lui ; rails, rampes et piliers passent avant les signaux et arrêts. Seule l'emprise de la voie est dégagée ; les autres travaux de terrain et la construction d'autres bâtiments sont hors périmètre actuel. La cohabitation avec les trains de production demande toujours un réseau et une signalisation adaptés. La réservation d'un très grand plan déjà posé peut prendre du temps.

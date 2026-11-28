@@ -29,7 +29,10 @@ function W.fleet_limit(d)
  end
  return true
 end
-local function drive(d,rail,direction,arrival)
+-- station: target the depot stop by name instead of its rail, so the train
+-- overview shows the station rather than coordinates. Only valid when the
+-- train arrives in the stop's own direction.
+local function drive(d,rail,direction,arrival,station)
  if W.fleet_limit(d) then return false end
  if not (rail and rail.valid and F.valid(d)) then F.damage(d);return false end
  if arrival=="build" then
@@ -38,7 +41,10 @@ local function drive(d,rail,direction,arrival)
  end
  local t=train(d)
  guard(function()
-  t.schedule={current=1,records={{rail=rail,rail_direction=direction,temporary=false,wait_conditions={{type="time",compare_type="and",ticks=100000}}}}}
+  local record={temporary=false,wait_conditions={{type="time",compare_type="and",ticks=100000}}}
+  if station and station.valid then record.station=station.backer_name
+  else record.rail=rail;record.rail_direction=direction end
+  t.schedule={current=1,records={record}}
   t.manual_mode=false
  end)
  d.auto_controlled=true;d.state="travelling";d.arrival=arrival;d.destination=rail;d.command_tick=game.tick
@@ -70,7 +76,8 @@ function W.home(d,reason)
  end
  d.return_attempts=nil;d.blocked_return=nil;d.return_search=nil
  local goal=goals[result.goal_index]
- return drive(d,goal.rail,goal.direction,d.return_reason)
+ -- The first goal is the stop's own rail and direction; the mirrored one is not.
+ return drive(d,goal.rail,goal.direction,d.return_reason,result.goal_index==1 and d.stop or nil)
 end
 function W.search_return(d)
  if train(d).speed~=0 or storage.ct.path_budget<=0 then return end
@@ -423,11 +430,18 @@ local function accessory(d)
  local goal=goals[path.goal_index]
  return drive(d,goal.rail,goal.direction,"accessory")
 end
+local function refill_rails(d)
+ d.resume_anchor=d.anchor;d.resume_direction=d.direction;d.refill_mode="rails"
+ W.home(d,"refill")
+end
+-- Removing obstacles or filling a tile is paid work like a rail: one step, then retry.
+local function clear_step(d,ghost,contact)
+ local done,why=Obstacles.clear(d,ghost)
+ if done then d.cleared=(d.cleared or 0)+1;Tools.pulse(d,contact);return end
+ if why=="materials" or why=="full" then refill_rails(d) else W.obstructed(d) end
+end
 local function build(d)
- if I.low_fuel(d) then
-  d.resume_anchor=d.anchor;d.resume_direction=d.direction;d.refill_mode="rails"
-  W.home(d,"refill");return
- end
+ if I.low_fuel(d) then refill_rails(d);return end
  if not (d.anchor and d.anchor.valid) then d.task=nil;d.state="idle";return end
  local option=next_ghost(d,d.anchor,d.direction)
  if not option then
@@ -448,20 +462,16 @@ local function build(d)
   -- One support per step; the rail is retried on the next worker tick.
   local support=Obstacles.supports(d,ghost)[1]
   if not (support and Categories.allowed(d,C.support)) then W.obstructed(d);return end
+  if not Obstacles.placeable(d,support) then clear_step(d,support,contact);return end
   local built,why=I.revive(d,support)
   if built then Tools.pulse(d,contact);return end
-  if why=="materials" then
-   d.resume_anchor=d.anchor;d.resume_direction=d.direction;d.refill_mode="rails"
-   W.home(d,"refill")
-  else W.obstructed(d) end
+  if why=="materials" then refill_rails(d) else W.obstructed(d) end
   return
  end
+ if not Obstacles.placeable(d,ghost) then clear_step(d,ghost,contact);return end
  local real,reason=I.revive(d,ghost)
  if not real then
-  if reason=="materials" then
-   d.resume_anchor=d.anchor;d.resume_direction=d.direction
-   d.refill_mode="rails"
-   W.home(d,"refill")
+  if reason=="materials" then refill_rails(d)
   else W.block(d,"obstacle","obstacle") end
   return
  end
@@ -485,6 +495,16 @@ finish_accessory=function(d,moving)
  end
  if not signal_safe(d,job) then
   job.retry=game.tick+1800;storage.ct.claims[id]=nil;d.state="accessories";d.message="return";return
+ end
+ -- Signals and stops planned over water or a tree are cleared like rails, one
+ -- step per call; the accessory is retried on the next one.
+ if not Obstacles.placeable(d,record.entity) and Obstacles.clearance(d,record.entity) then
+  local done,why=Obstacles.clear(d,record.entity)
+  if done then d.cleared=(d.cleared or 0)+1;return end
+  if why=="materials" or why=="full" then
+   if moving then job.retry=game.tick+300 else d.refill_mode="accessories";W.home(d,"refill") end
+  else job.retry=game.tick+1800;d.state="accessories" end
+  return
  end
  local real,reason=I.revive(d,record.entity)
  if not real then
