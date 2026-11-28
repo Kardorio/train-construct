@@ -58,18 +58,31 @@ function W.home(d,reason)
  local result=game.train_manager.request_train_path{train=train(d),goals=goals,steps_limit=16384}
  if not result.found_path then
   if (d.return_attempts or 0)>=4 then W.block(d,"no-path","return");return false end
-  local candidates={}
-  for _,rail in pairs(d.visited) do
-   if rail.valid and rail.type=="straight-rail" then
-    for _,direction in ipairs(directions) do candidates[#candidates+1]={rail=rail,direction=direction} end
+  -- Ask the engine for the straight rails around the train and keep those it
+  -- already travelled: reading every visited rail (thousands on a big base)
+  -- froze the game each time the train looked for a place to reverse.
+  local head=d.head.position
+  local force=game.forces[d.force_index]
+  local rails
+  for _,radius in ipairs{96,256} do
+   rails={}
+   for _,rail in pairs(d.head.surface.find_entities_filtered{position=head,radius=radius,type="straight-rail",force=force}) do
+    local number=rail.unit_number
+    if d.visited[number] then
+     local p=rail.position
+     rails[#rails+1]={rail=rail,distance=(p.x-head.x)^2+(p.y-head.y)^2,number=number}
+    end
    end
+   if #rails>=8 then break end
   end
-  table.sort(candidates,function(a,b)
-   local da,db=G.distance(a.rail.position,d.head.position),G.distance(b.rail.position,d.head.position)
-   if da~=db then return da<db end
-   if a.rail.unit_number~=b.rail.unit_number then return a.rail.unit_number<b.rail.unit_number end
-   return a.direction<b.direction
+  table.sort(rails,function(a,b)
+   if a.distance~=b.distance then return a.distance<b.distance end
+   return a.number<b.number
   end)
+  local candidates={}
+  for i=1,math.min(24,#rails) do
+   for _,direction in ipairs(directions) do candidates[#candidates+1]={rail=rails[i].rail,direction=direction} end
+  end
   d.return_search={candidates=candidates,cursor=1};d.state="return-search"
   train(d).manual_mode=true;d.auto_controlled=false
   return false
@@ -159,10 +172,13 @@ local function add_pending(d,record,rail,permit)
 end
 function W.visit(d,rail,discover_only)
  if not (rail and rail.valid) then return end
- if not discover_only then d.visited[rail.unit_number]=rail end
- local p=rail.position
- for _,ghost in pairs(rail.surface.find_entities_filtered{area={{p.x-12,p.y-12},{p.x+12,p.y+12}},type="entity-ghost"}) do
-  R.register(ghost)
+ if not discover_only then
+  d.visited[rail.unit_number]=rail
+  -- The network walk relies on the registry, already fed by events and scans.
+  local p=rail.position
+  for _,ghost in pairs(rail.surface.find_entities_filtered{area={{p.x-12,p.y-12},{p.x+12,p.y+12}},type="entity-ghost"}) do
+   R.register(ghost)
+  end
  end
  for _,direction in ipairs(directions) do
   local ending=rail.get_rail_end(direction)
@@ -201,29 +217,42 @@ local function discover_accessories(d)
   elseif C.accessory_types[name] then accessories=true end
  end
  if not (filtered and accessories) then return end
- local revision=storage.ct.ghost_revision or 0
- if not d.discovery and d.discovery_revision~=revision then
-  local seed=(d.track and d.track[1]) or (d.stop.valid and d.stop.connected_rail)
-  if not seed then return end
-  d.discovery={queue={seed},seen={[seed.unit_number]=true},cursor=1,revision=revision}
+ -- Starts from the accessory ghosts the registry already knows, never from a
+ -- walk of the whole network: the cost follows the number of planned signals
+ -- and stops, not the size of the railway. A ghost whose rail cannot be
+ -- reached is dropped later, when no path leads to it. Restarted only for new
+ -- accessory ghosts, at most every ten seconds, plus a safety pass every five
+ -- minutes for rails that robots built under existing ghosts.
+ local revision=storage.ct.accessory_revision or 0
+ local since=d.discovery_tick and game.tick-d.discovery_tick or 600
+ if d.discovery and not d.discovery.ids then d.discovery=nil end
+ if not d.discovery and since>=600 and (d.discovery_revision~=revision or since>=18000) then
+  local ids={}
+  for id,record in pairs(storage.ct.ghosts) do
+   if not record.rail and record.owner==d.force_index and record.surface==d.surface_index and not d.pending[id] then ids[#ids+1]=id end
+  end
+  table.sort(ids)
+  d.discovery={ids=ids,cursor=1,revision=revision,seen={}}
  end
  local scan=d.discovery
  if not scan then return end
- for _=1,8 do
-  local rail=scan.queue[scan.cursor]
-  if not rail then
-   d.discovery_revision=scan.revision;d.discovery=nil;d.next_dispatch=game.tick
+ local force=game.forces[d.force_index]
+ for _=1,4 do
+  local id=scan.ids[scan.cursor]
+  if not id then
+   d.discovery_revision=scan.revision;d.discovery_tick=game.tick;d.discovery=nil;d.next_dispatch=game.tick
    return
   end
-  scan.queue[scan.cursor]=false;scan.cursor=scan.cursor+1
-  if rail.valid then
-   W.visit(d,rail,true)
-   for _,direction in ipairs(directions) do for _,connection in ipairs(connections) do
-    local other=rail.get_connected_rail{rail_direction=direction,rail_connection_direction=connection}
-    if other and other.force.index==d.force_index and not scan.seen[other.unit_number] then
-     scan.seen[other.unit_number]=true;scan.queue[#scan.queue+1]=other
-    end
-   end end
+  scan.cursor=scan.cursor+1
+  local record=storage.ct.ghosts[id]
+  local ghost=record and record.entity
+  if ghost and ghost.valid and not d.pending[id] and Categories.allowed(d,ghost.ghost_name) then
+   -- Signals sit beside a rail end and stops two tiles from their rail; six
+   -- tiles also covers the centre of long curves.
+   local p=ghost.position
+   for _,rail in pairs(ghost.surface.find_entities_filtered{area={{p.x-6,p.y-6},{p.x+6,p.y+6}},type=C.track_types,force=force}) do
+    if not scan.seen[rail.unit_number] then scan.seen[rail.unit_number]=true;W.visit(d,rail,true) end
+   end
   end
  end
 end
@@ -259,13 +288,14 @@ end
 local function sweep_visited(d)
  local sweep=d.sweep
  if not sweep then
-  local revision=storage.ct.ghost_revision or 0
-  if d.swept_revision==revision and game.tick<(d.swept_tick or 0)+3600 then return false end
+  local revision=storage.ct.accessory_revision or 0
+  local since=d.swept_tick and game.tick-d.swept_tick or 600
+  if since<600 or (d.swept_revision==revision and since<18000) then return false end
   local rails={}
   for _,rail in pairs(d.visited) do rails[#rails+1]=rail end
   sweep={rails=rails,cursor=1,revision=revision};d.sweep=sweep
  end
- for _=1,48 do
+ for _=1,16 do
   local rail=sweep.rails[sweep.cursor]
   if rail==nil then d.sweep=nil;d.swept_revision=sweep.revision;d.swept_tick=game.tick;return false end
   sweep.rails[sweep.cursor]=false;sweep.cursor=sweep.cursor+1
@@ -631,4 +661,12 @@ function W.tick(d)
   end
  end
 end
+-- Diagnostic timings of the internal steps, see scripts/profile.lua.
+local P=require("scripts.profile")
+drive=P.wrap("drive",drive);discover_accessories=P.wrap("discover_accessories",discover_accessories)
+next_ghost=P.wrap("next_ghost",next_ghost);sweep_visited=P.wrap("sweep_visited",sweep_visited)
+dispatch=P.wrap("dispatch",dispatch);native_exit=P.wrap("native_exit",native_exit)
+signal_safe=P.wrap("signal_safe",signal_safe);accessory=P.wrap("accessory",accessory)
+build=P.wrap("build",build);finish_accessory=P.wrap("finish_accessory",finish_accessory)
+pass_accessory=P.wrap("pass_accessory",pass_accessory)
 return W

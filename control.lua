@@ -25,5 +25,6 @@ script.on_event({defines.events.on_player_rotated_entity,defines.events.on_playe
  defines.events.on_pre_ghost_upgraded},Runtime.ghost_changed)
 script.on_event(defines.events.on_player_deconstructed_area,Runtime.deconstructed_area)
 script.on_event(defines.events.on_string_translated,Runtime.string_translated)
+commands.add_command("ct-profile","Construction Train: log the duration of each mod call for N seconds (default 60) into factorio-current.log.",Runtime.profile)
 script.on_event(defines.events.on_forces_merging,Runtime.forces_merging)
 script.on_event(defines.events.on_forces_merged,Runtime.forces_merged)

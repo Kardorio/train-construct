@@ -380,4 +380,6 @@ function I.trip_short(depot,target)
  if not home then return false end
  return short(depot,function(loco) return distance(loco.position,target)+distance(target,home) end)
 end
+local P=require("scripts.profile")
+track_demand=P.wrap("track_demand",track_demand);load_fuel=P.wrap("load_fuel",load_fuel)
 return I

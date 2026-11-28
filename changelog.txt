@@ -1,4 +1,25 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-11-28
+  Features:
+    - The construction train sees around itself: a hidden radar follows it and reveals about two
+      chunks around it live, so it can be watched and driven in remote view anywhere.
+  Changes:
+    - Add the /ct-profile [seconds] command, which logs the duration of each mod call to
+      factorio-current.log to diagnose slowdowns.
+  Bugfixes:
+    - Fix recurring stutters on large networks: the search for signal and train stop ghosts walked
+      the whole railway network, endlessly on big bases. It now starts from the planned signal and
+      stop ghosts and only checks the rails around them, restarting only for new ones, at most every
+      ten seconds, with a safety pass every five minutes. The idle review of visited rails restarts
+      under the same rule and handles 16 rails per step instead of 48.
+    - Fix memory that grew for the whole life of a save: the registry's scan and rail queues and
+      its ghost order list are now compacted, and an unused list is dropped. Smaller memory means
+      shorter garbage collection pauses.
+    - Fix a freeze of up to 80 ms each time the train looked for a place to reverse on its way home:
+      it read every rail it had ever visited. It now asks the engine for the straight rails around
+      the train (96 tiles, then 256) and tries the 24 nearest ones it already travelled.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.0
 Date: 2026-11-28
   Features:

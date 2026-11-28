@@ -32,6 +32,10 @@ Before building a blocked rail, ramp or support, the train clears its footprint 
 
 None of this is reserved: your robots can still do the same work, on the track or anywhere else. Buildings and vehicles remain obstacles: construction waits until they are removed, then the train resumes. Another buildable branch can be handled in the meantime.
 
+## See around the train
+
+Like Pyanodon caravans, the construction train sees around itself: the area around it (about 160 × 160 tiles) stays visible live, even far from your radars. Watch the site and drive the train in remote view anywhere on the network.
+
 ## Choose what it builds
 
 Independent filters control construction:

@@ -211,6 +211,8 @@ function F.withdraw(depot,refund,origin)
  D.clear_decor(depot)
  D.clear_barriers(depot)
  Circuit.clear(depot)
+ if depot.radar and depot.radar.valid then depot.radar.destroy() end
+ depot.radar=nil
  if depot.entity and depot.entity.valid then depot.entity.destroy() end
  if depot.refund then surface.spill_item_stack{position=depot.position,stack={name=C.depot,count=1,quality=depot.quality},allow_belts=false} end
  if depot.recovery.valid then depot.recovery.destroy() end

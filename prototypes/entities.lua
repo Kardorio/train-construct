@@ -111,6 +111,23 @@ signals.draw_circuit_wires=false;signals.circuit_wire_max_distance=0
 signals.corpse=nil;signals.dying_explosion=nil;signals.damaged_trigger_effect=nil
 signals.created_smoke=nil;signals.working_sound=nil;signals.open_sound=nil;signals.close_sound=nil
 data:extend{signals}
+-- Hidden radar that follows the construction train, so the player can see
+-- around it in remote view, like the units of Pyanodon with radar_range.
+-- Nearby live view only, no long-range sector scanning, no power needed.
+local vision=table.deepcopy(data.raw.radar.radar)
+vision.name="ct-train-radar"
+vision.minable=nil;vision.placeable_by=nil;vision.next_upgrade=nil;vision.fast_replaceable_group=nil
+vision.flags={"not-blueprintable","not-deconstructable","not-on-map","not-rotatable","placeable-off-grid","not-upgradable","not-in-kill-statistics","no-automated-item-insertion","no-automated-item-removal"}
+vision.collision_box={{-0.1,-0.1},{0.1,0.1}};vision.collision_mask={layers={}}
+vision.selection_box=nil;vision.selectable_in_game=false;vision.hidden_in_factoriopedia=true;vision.hidden=true
+vision.is_military_target=false;vision.connects_to_other_radars=false
+vision.energy_source={type="void"};vision.energy_usage="1W";vision.energy_per_nearby_scan="1J";vision.energy_per_sector="1J"
+vision.max_distance_of_nearby_sector_revealed=2;vision.max_distance_of_sector_revealed=0
+vision.pictures=nil;vision.frozen_patch=nil;vision.working_sound=nil;vision.radius_minimap_visualisation_color=nil
+vision.circuit_connector=nil;vision.circuit_wire_max_distance=0
+vision.corpse=nil;vision.dying_explosion=nil;vision.damaged_trigger_effect=nil;vision.water_reflection=nil
+vision.created_smoke=nil;vision.open_sound=nil;vision.close_sound=nil
+data:extend{vision}
 local locomotive = table.deepcopy(data.raw.locomotive.locomotive)
 local train_graphics=require("prototypes.train-graphics")
 locomotive.pictures=train_graphics.picture("locomotive")

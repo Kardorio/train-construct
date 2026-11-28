@@ -32,6 +32,10 @@ Avant de poser un rail, une rampe ou un pilier bloqué, le train dégage lui-mê
 
 Rien de tout cela n'est réservé : vos robots peuvent toujours faire ce travail, sur le tracé comme ailleurs. Les bâtiments et véhicules restent des obstacles : le chantier attend leur dégagement et le train reprend ensuite. Une autre branche constructible peut être traitée entre-temps.
 
+## Voir autour du train
+
+Comme les caravanes de Pyanodon, le train de chantier voit autour de lui : la zone qui l'entoure (environ 160 × 160 tuiles) reste visible en direct, même loin de vos radars. Suivez le chantier et pilotez le train en vue satellite partout sur le réseau.
+
 ## Choisir ce qu'il construit
 
 Des filtres indépendants autorisent la construction :

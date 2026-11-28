@@ -117,6 +117,9 @@ function R.register(entity)
  state.ghosts[id]=record;state.ghost_order[#state.ghost_order+1]=id;state.index[key]=id
  if R.reserved(owner,record.surface,entity.ghost_name) then entity.force=R.technical(owner) end
  state.ghost_revision=(state.ghost_revision or 0)+1
+ -- Accessory scans only need to restart when a signal or stop ghost appears,
+ -- not for every rail placed anywhere on the planet.
+ if not record.rail then state.accessory_revision=(state.accessory_revision or 0)+1 end
  if record.rail then state.dirty[#state.dirty+1]=id end
  return record
 end
@@ -131,7 +134,7 @@ function R.frontier(record,rail,direction)
  local state=data();local frontier=state.frontiers[record.id]
  if not frontier then
   frontier={id=record.id,anchors={}}
-  state.frontiers[record.id]=frontier;state.frontier_order[#state.frontier_order+1]=record.id
+  state.frontiers[record.id]=frontier
  end
  for _,a in ipairs(frontier.anchors) do if a.rail==rail and a.direction==direction then return end end
  frontier.anchors[#frontier.anchors+1]={rail=rail,direction=direction}
@@ -187,8 +190,20 @@ function R.rescan(surface,position)
   R.queue_scan(surface.index,x+dx*8,y+dy*8)
  end end
 end
+-- Queues are consumed from a head index; drop the consumed part once it
+-- dominates, so they no longer grow for the whole life of the save.
+local function compact(list,head)
+ if head<=256 or head<=#list/2 then return list,head end
+ local out={}
+ for i=head,#list do out[#out+1]=list[i] end
+ return out,1
+end
 function R.tick()
  local state=data()
+ state.scan,state.scan_head=compact(state.scan,state.scan_head)
+ state.dirty,state.dirty_head=compact(state.dirty,state.dirty_head)
+ -- Written by older versions and never read.
+ if state.frontier_order and next(state.frontier_order) then state.frontier_order={} end
  for _=1,2 do
   local job=state.scan[state.scan_head]
   if not job then break end
@@ -207,7 +222,15 @@ function R.tick()
  end
  for _=1,32 do
   local id=state.ghost_order[state.policy_cursor]
-  if not id then break end
+  if not id then
+   -- End of a pass: forget the ghosts that no longer exist, once.
+   if #state.ghost_order~=state.ghost_order_clean then
+    local live={}
+    for _,known in ipairs(state.ghost_order) do if state.ghosts[known] then live[#live+1]=known end end
+    state.ghost_order=live;state.policy_cursor=#live+1;state.ghost_order_clean=#live
+   end
+   break
+  end
   state.policy_cursor=state.policy_cursor+1
   local record=state.ghosts[id]
   if record then

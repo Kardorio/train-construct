@@ -10,6 +10,7 @@ local Circuit=require("scripts.circuit")
 local Tools=require("scripts.train-tools")
 local Settings=require("scripts.depot-settings")
 local Names=require("scripts.names")
+local Vision=require("scripts.vision")
 local Runtime={}
 function Runtime.initialize()
  R.initialize()
@@ -99,7 +100,11 @@ function Runtime.tick()
  end
 end
 function Runtime.motion()
- for _,depot in pairs(storage.ct.depots) do W.motion(depot);Tools.update(depot) end
+ local follow=game.tick%30==0
+ for _,depot in pairs(storage.ct.depots) do
+  W.motion(depot);Tools.update(depot)
+  if follow then Vision.update(depot) end
+ end
 end
 function Runtime.gui_opened(event)
  local entity=event.entity
@@ -132,7 +137,7 @@ function Runtime.surface_removed(event)
  for id,d in pairs(storage.ct.depots) do if d.surface_index==index then ids[#ids+1]=id end end
  for _,id in ipairs(ids) do
   local d=storage.ct.depots[id]
-  Tools.clear(d)
+  Tools.clear(d);Vision.clear(d)
   R.policy(d,false);F.release_claims(d)
   D.clear_decor(d)
   for number,owner in pairs(storage.ct.components) do if owner==id then storage.ct.components[number]=nil end end
@@ -217,4 +222,10 @@ Runtime.settings_pasted=Settings.pasted
 Runtime.registry=R
 Runtime.factory=F
 Runtime.worker=W
+-- Diagnostic timings, see scripts/profile.lua and the /ct-profile command.
+local P=require("scripts.profile")
+for prefix,module in pairs{R=R,W=W,F=F,I=require("scripts.inventory"),O=require("scripts.obstacles"),
+ Circuit=Circuit,Names=Names,Vision=Vision,Gui=Gui,Tools=Tools,Settings=Settings} do P.module(prefix,module) end
+P.module("Runtime",Runtime)
+Runtime.profile=P.command
 return Runtime

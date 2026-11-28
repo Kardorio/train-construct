@@ -54,6 +54,10 @@ Quand un rail au sol, une rampe ou un pilier est bloqué, le train dégage lui-m
 
 Rien n'est réservé : les robots peuvent toujours poser ces tuiles et retirer ces obstacles, sur le tracé comme ailleurs, et le premier arrivé fait le travail. Seul ce qui touche l'emprise du rail à poser est retiré par le train. Les autres obstacles (bâtiments, véhicules, eau sans remblai prévu) restent une attente de dégagement. Remblai (cible 200) et explosifs (cible 10) sont chargés jusqu'à leur cible sans retarder le départ ; un manque sur le chantier ramène le train au quai puis le chantier reprend au même point. Décocher la catégorie laisse ce travail aux robots. Les catégories Remblai et Explosifs pour falaises n'apparaissent qu'une fois leur recette recherchée ; avant cela, le train n'y touche pas.
 
+## Vision autour du train
+
+Comme les caravanes de Pyanodon, le train de chantier voit autour de lui : un radar invisible le suit et révèle en direct environ deux chunks à la ronde (160 × 160 tuiles), sans alimentation ni balayage lointain. On peut ainsi suivre le chantier et piloter le train en vue satellite partout sur le réseau, par exemple pour le dégager d'une impasse.
+
 ## Copier les réglages du dépôt
 
 Un blueprint du dépôt conserve les catégories de construction, leurs quantités cibles, la réserve de carburant, la réservation des robots et les options de lecture du stock. Le copier-coller natif de réglages applique les mêmes paramètres ; les autres tags du blueprint restent préservés.
@@ -128,6 +132,10 @@ Le paquet public porte l'identifiant **train-construct** et le titre **Construct
 La fabrication du ZIP et l'installation locale ne publient rien sur le portail.
 
 La [fiche du portail](portal/README.md), ses présentations française et anglaise ainsi que les médias finaux sont conservés dans `portal/`.
+
+## Diagnostic des performances
+
+En cas de ralentissement, la commande `/ct-profile 60` chronomètre pendant 60 secondes chaque fonction du mod et écrit une ligne `CT_PROFILE` par appel dans `factorio-current.log` (tick, fonction, durée ; `W.tick` et `W.motion` portent l'état du train). Hors mesure, le coût est négligeable ; pendant la mesure, l'écriture du journal gonfle les durées, donc seul leur classement compte. Trier ensuite les lignes par durée pour trouver la fonction responsable des pics.
 
 ## Tests
 
