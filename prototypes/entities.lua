@@ -135,6 +135,7 @@ locomotive.front_light_pictures=nil
 locomotive.water_reflection=nil
 locomotive.name = "ct-construction-locomotive"
 locomotive.minable = nil
+locomotive.next_upgrade = nil
 locomotive.max_power = "2400kW"
 locomotive.braking_force = 40
 locomotive.color = {r=0.85,g=0.55,b=0.12}
@@ -146,12 +147,15 @@ wagon.vertical_doors=nil
 wagon.water_reflection=nil
 wagon.name = "ct-construction-wagon"
 wagon.minable = nil
+wagon.next_upgrade = nil
 wagon.inventory_size = 100
 wagon.quality_affects_inventory_size = false
 local stop = table.deepcopy(data.raw["train-stop"]["train-stop"])
 stop.name = "ct-depot-stop"
 stop.minable = nil
-stop.flags = {"placeable-player","player-creation","not-blueprintable","not-deconstructable"}
+-- Other mods (LTN) chain the vanilla stop to theirs; an unminable copy may not keep it.
+stop.next_upgrade = nil;stop.fast_replaceable_group = nil
+stop.flags = {"placeable-player","player-creation","not-blueprintable","not-deconstructable","not-upgradable"}
 local item = {
  type="item", name=depot.name, icon=depot.icon, icon_size=64, subgroup="transport",
  order="a[train-system]-z[construction-depot]", place_result=module.name, stack_size=10
