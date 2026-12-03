@@ -146,7 +146,7 @@ def run(binary, project, work, case, mutation=None, persistence=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=("all", "static", "clear", "dynamic", "payment", "fork", "neighbor", "guards"), default="all")
+    parser.add_argument("--case", choices=("all", "static", "clear", "dynamic", "payment", "fork", "neighbor", "guards", "landfill"), default="all")
     parser.add_argument("--mutation", action="store_true", help="also require rejection of four private mutants")
     parser.add_argument("--reload", action="store_true", help="also produce and reload a real blocked save")
     args = parser.parse_args()

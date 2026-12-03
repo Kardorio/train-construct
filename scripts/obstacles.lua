@@ -25,6 +25,18 @@ function Obstacles.supports(depot,ghost)
  local found=ghost.surface.find_entities_filtered{ghost_name=C.support,area={{p.x-16,p.y-16},{p.x+16,p.y+16}},force=game.forces[depot.force_index]}
  return nearest(found,p)
 end
+-- Curved rails report a rotated box: its corners alone miss part of the footprint.
+local function enclosing(box)
+ local lt,rb=box.left_top,box.right_bottom
+ local o=box.orientation or 0
+ if o%0.5==0 then return lt.x,lt.y,rb.x,rb.y end
+ local cx,cy=(lt.x+rb.x)/2,(lt.y+rb.y)/2
+ local hx,hy=(rb.x-lt.x)/2,(rb.y-lt.y)/2
+ local a=o*2*math.pi
+ local c,s=math.abs(math.cos(a)),math.abs(math.sin(a))
+ local w,h=hx*c+hy*s,hx*s+hy*c
+ return cx-w,cy-h,cx+w,cy+h
+end
 local function clearable(depot,entity)
  if entity.type=="tree" then return true end
  if entity.type=="simple-entity" then return entity.prototype.count_as_rock_for_filtered_deconstruction==true end
@@ -43,7 +55,8 @@ function Obstacles.clearance(depot,ghost)
   -- Tile ghosts only exist where the player planned them, so a margin around
   -- the footprint costs nothing and catches tiles touching its edge.
   local margin=1.5
-  local area={{box.left_top.x-margin,box.left_top.y-margin},{box.right_bottom.x+margin,box.right_bottom.y+margin}}
+  local left,top,right,bottom=enclosing(box)
+  local area={{left-margin,top-margin},{right+margin,bottom+margin}}
   local tiles=surface.find_entities_filtered{area=area,type="tile-ghost",force=game.forces[depot.force_index]}
   if #tiles>0 then return {kind="tile",entity=nearest(tiles,p)[1]} end
  end

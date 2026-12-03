@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.2
+Date: 2026-12-03
+  Bugfixes:
+    - Fix curved rails over water staying blocked when landfill was planned under them: the train
+      filled most of the water but missed the last tile and stopped, stuck at the end of the track.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.1
 Date: 2026-11-30
   Compatibility:

@@ -20,10 +20,11 @@ script.on_event(defines.events.on_robot_mined_entity,function(event)
  if mine_handler then mine_handler(event) end
 end)
 local revive=I.revive
-I.revive=function(d,ghost)
+I.revive=function(d,ghost,category)
  -- Observe the real payment boundary, including attempts later refunded.
- check(O.can_place(d,ghost),"payment attempted while obstructed")
- return revive(d,ghost)
+ -- Planned landfill is paid for while the rail is still blocked by water.
+ if ghost.type~="tile-ghost" then check(O.can_place(d,ghost),"payment attempted while obstructed") end
+ return revive(d,ghost,category)
 end
 local function rail_total(d)
  return I.stock(d).get_item_count("rail")+I.cargo(d).get_item_count("rail")+d.recovery.get_item_count("rail")
@@ -114,6 +115,24 @@ for _,curve in ipairs{false,true} do
  end
 end
 for _,kind in ipairs{"dynamic","payment","fork","guards"} do add(kind,"wooden-chest",false,false) end
+-- A curve's collision box is rotated: water under its far corners must be found too.
+add("landfill","landfill",false,true)
+local function flood(d,s,anchor)
+ local x0=math.floor(anchor.position.x)+2;local y0=math.floor(anchor.position.y)
+ local tiles={}
+ for x=x0,x0+12 do for y=y0-8,y0+8 do tiles[#tiles+1]={name="water",position={x=x,y=y}} end end
+ s.set_tiles(tiles,true,false)
+ local count=0
+ for _,tile in ipairs(tiles) do
+  if s.get_tile(tile.position.x,tile.position.y).name=="water" then
+   assert(s.create_entity{name="tile-ghost",inner_name="landfill",position={tile.position.x+.5,tile.position.y+.5},force="player"})
+   count=count+1
+  end
+ end
+ game.forces.player.recipes.landfill.enabled=true
+ check(I.cargo(d).insert{name="landfill",count=300}==300,"landfill fixture rejected")
+ return count
+end
 add("neighbor","tree-01",false,false)
 local function begin(index)
  local case=cases[index]
@@ -124,6 +143,7 @@ local function begin(index)
   return
  end
  local d,s,anchor,direction=fixture(index)
+ local planned=case.kind=="landfill" and flood(d,s,anchor)
  local g=ghost(d,anchor,direction,case.curve or case.kind=="fork")
  local test={index=index,id=d.id,surface=s,ghost=g,anchor=anchor,direction=direction,
   name=g.ghost_name,position={x=g.position.x,y=g.position.y},heading=g.direction,
@@ -131,6 +151,11 @@ local function begin(index)
   health={d.head.health,d.wagon.health,d.rear.health},head={x=d.head.position.x,y=d.head.position.y},
   rear={x=d.rear.position.x,y=d.rear.position.y}}
  storage.ct_obstacles=test
+ if planned then
+  test.planned=planned
+  check(not O.placeable(d,g),"landfill fixture left the curve buildable")
+  test.phase="finish"
+ end
  if case.kind=="fork" then
   test.alternative=ghost(d,anchor,direction,false)
   test.alt_position={x=test.alternative.position.x,y=test.alternative.position.y}
@@ -172,7 +197,9 @@ local function robot(test)
 end
 local function finish(test,d)
  health(d,test)
- check((d.built or 0)==1,"unexpected number of paid rails")
+ local filled=test.planned and test.planned-test.surface.count_entities_filtered{type="tile-ghost"} or 0
+ check((d.built or 0)==1+filled,"unexpected number of paid rails")
+ if test.planned then check(filled>0 and (d.cleared or 0)==filled,"curve built without filling the planned water") end
  local alternative=cases[test.index].kind=="fork"
  local name=alternative and test.alt_name or test.name
  local position=alternative and test.alt_position or test.position
