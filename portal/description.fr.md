@@ -12,7 +12,7 @@ Pensé pour l'extension des grands réseaux ferroviaires et des bases en blocs.
 
 Posez l'atelier sur un terrain dégagé et orientez-le avec **R avant la pose**. Il crée sa propre voie traversante et sa machine complète : **locomotive — wagon de matériaux — locomotive**. Raccordez les deux extrémités à votre réseau ferroviaire.
 
-L'atelier possède un **stock de 100 emplacements**, accessible à la main ou avec des bras le long de son côté extérieur. Le wagon de matériaux dispose également de 100 emplacements. Fournissez les matériaux et un carburant compatible dans l'atelier : au dépôt, il charge le wagon et le carburant des deux locomotives.
+L'atelier possède un **stock de 100 emplacements**, accessible à la main ou avec des bras le long de son côté extérieur. Le wagon de matériaux dispose de 100 emplacements par défaut (réglage de démarrage **Taille du wagon de chantier**). Fournissez les matériaux et un carburant compatible dans l'atelier : au dépôt, il charge le wagon et le carburant des deux locomotives.
 
 **Un seul train de chantier par planète.** Le train appartient à son atelier et travaille dans les deux sens.
 
@@ -31,6 +31,14 @@ Avant de poser un rail, une rampe ou un pilier bloqué, le train dégage lui-mê
 - il **abat les arbres et rochers**. Le bois, la pierre et les autres produits (comme la mousse Pyanodon) vont dans le wagon, puis sont déchargés dans l'atelier au retour. Rien n'est détruit : si le wagon est plein, le train rentre le vider.
 
 Rien de tout cela n'est réservé : vos robots peuvent toujours faire ce travail, sur le tracé comme ailleurs. Les bâtiments et véhicules restent des obstacles : le chantier attend leur dégagement et le train reprend ensuite. Une autre branche constructible peut être traitée entre-temps.
+
+## Des robots à bord du wagon
+
+Le wagon de matériaux possède une **grille d'équipement**, la même que celle de l'armure de puissance ; une grille qu'un autre mod donne au wagon de marchandises vanilla la remplace. Équipez-la d'une source d'énergie et de roboports personnels, emportez des robots de construction et les objets qu'il leur faut : ils construisent le reste de votre plan autour de la voie, poteaux, lampes, murs…
+
+- À l'atelier, les matériaux de voie sont chargés en premier. Les objets constructibles du stock de l'atelier (poteaux, lampes, robots…) remplissent ensuite la place restante et restent à bord d'un voyage à l'autre. Ils ne repartent au stock que si les matériaux de voie ont besoin de la place.
+- Le matériel roulant n'envoie ses robots qu'à l'arrêt. Le réglage de carte **Arrêt pour les robots du wagon tous les N rails** fait s'arrêter le train après ce nombre de rails pour attendre le retour de ses robots (une minute au plus). Plus la valeur est petite, plus le train construit en chemin, et plus le chantier est lent.
+- À **0**, la valeur par défaut, le train ne s'arrête jamais pour eux : ses robots ne travaillent que pendant ses autres arrêts (signaux, déblaiement, fin du chantier).
 
 ## Voir autour du train
 
@@ -60,7 +68,7 @@ Désactivez cette option pour rendre ces catégories aux robots. Les catégories
 ## Carburant, déchargement et réseaux logiques
 
 - Les carburants compatibles avec les locomotives sont acceptés, y compris ceux des mods et les qualités. La réserve cible est calculée en énergie pour chaque locomotive.
-- Au quai, les locomotives déchargent leurs résidus, notamment les **cendres Pyanodon**, et le wagon tout ce qui n'est pas un matériau de chantier (bois, pierre…). Des bras peuvent les extraire de l'atelier. Si le stock est plein, le départ attend la fin du déchargement.
+- Au quai, les locomotives déchargent leurs résidus, notamment les **cendres Pyanodon**, et le wagon ses produits de chantier (bois, pierre…). Les objets constructibles restent à bord pour les robots du wagon. Des bras peuvent les extraire de l'atelier. Si le stock est plein, le départ attend la fin du déchargement.
 - Le bloc **Circuit** du panneau envoie, chacun sur le fil rouge et/ou vert de votre choix :
   - le **contenu du stock** de l'atelier, qualités comprises, synchronisé avec le réglage natif du bâtiment ;
   - les **éléments manquants** : pour chaque catégorie active, ce qui manque pour atteindre sa cible (stock et wagon comptés), plus le carburant de départ et un éventuel manque du chantier. De quoi piloter un train de ravitaillement.

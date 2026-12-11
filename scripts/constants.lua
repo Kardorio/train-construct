@@ -11,7 +11,10 @@ local C={
  -- site sends the train back for the exact missing item.
  optional={landfill=true,["cliff-explosives"]=true},
  targets={rail=500,["rail-signal"]=50,["rail-chain-signal"]=50,["train-stop"]=10},
- fuel_target=50, work_speed=0.12, epsilon=1/256
+ fuel_target=50, work_speed=0.12, epsilon=1/256,
+ -- A personal roboport does not see every ghost in range at once: robots get two
+ -- seconds to leave the stopped wagon, then up to a minute to come back.
+ robot_launch=120, robot_wait=3600
 }
 C.track_types={"straight-rail","half-diagonal-rail","curved-rail-a","curved-rail-b","rail-ramp",
  "elevated-straight-rail","elevated-half-diagonal-rail","elevated-curved-rail-a","elevated-curved-rail-b"}

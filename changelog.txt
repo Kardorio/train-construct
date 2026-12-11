@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.0
+Date: 2026-12-11
+  Features:
+    - The materials wagon has an equipment grid, the same as the power armor's; a grid that another
+      mod gives to the vanilla cargo wagon takes its place. Fit it with personal roboports: its
+      robots build the rest of the blueprint around the track from the items carried aboard.
+    - Buildable items from the depot stock (poles, lamps, construction robots...) fill the room left
+      after the track materials and stay aboard between trips. Site products are still unloaded.
+    - Add the "Stop for the wagon's robots every N rails" map setting: rolling stock only sends its
+      robots while stopped, so the train stops after that many rails and waits for them. 0, the
+      default, never stops.
+  Changes:
+    - Add the "Construction wagon size" startup setting, 100 slots by default.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.2
 Date: 2026-12-03
   Bugfixes:

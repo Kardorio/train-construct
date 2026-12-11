@@ -148,8 +148,12 @@ wagon.water_reflection=nil
 wagon.name = "ct-construction-wagon"
 wagon.minable = nil
 wagon.next_upgrade = nil
-wagon.inventory_size = 100
+wagon.inventory_size = settings.startup["ct-wagon-size"].value
 wagon.quality_affects_inventory_size = false
+-- A personal roboport in this grid builds from the player's items in the wagon.
+wagon.equipment_grid = "medium-equipment-grid"
+-- Rolling stock never sends robots while moving; in automatic mode, not even when stopped without this.
+wagon.allow_robot_dispatch_in_automatic_mode = true
 local stop = table.deepcopy(data.raw["train-stop"]["train-stop"])
 stop.name = "ct-depot-stop"
 stop.minable = nil

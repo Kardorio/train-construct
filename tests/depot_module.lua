@@ -13,7 +13,7 @@ local function gui_event(player,element,event_name)
 end
 local function check_gui(player,d,anchor)
  local window=assert(player.gui.relative.ct_window,"Module GUI is missing")
- assert(window.tags.layout_version==5 and window.tags.depot_id==d.id,"Module GUI has obsolete layout tags")
+ assert(window.tags.layout_version==8 and window.tags.depot_id==d.id,"Module GUI has obsolete layout tags")
  assert(window.anchor.gui==anchor and window.anchor.position==defines.relative_gui_position.left,"Module GUI lost its stock anchor")
  local status=assert(window.ct_status_section,"Status section is missing")
  assert(status.ct_status and status.ct_built and status.ct_missing,"Status labels are outside their section")
@@ -39,7 +39,9 @@ local function check_gui(player,d,anchor)
  assert(targets.type=="table" and targets.column_count==3,"Target table does not have three columns")
  local buttons=0
  for _,child in pairs(targets.children) do if child.type=="sprite-button" then buttons=buttons+1 end end
- assert(buttons==4,"Target table must contain four category buttons")
+ local unlocked=0
+ for name in pairs(C.targets) do if Categories.unlocked(d.force_index,name) then unlocked=unlocked+1 end end
+ assert(buttons==unlocked,"Target table must contain one button per unlocked category")
  for _,name in ipairs(category_names) do
   local button=assert(targets["ct_category_"..name],"Category button is missing")
   local field=assert(targets["ct_target_"..name],"Target field is missing")

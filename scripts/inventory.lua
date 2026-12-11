@@ -188,23 +188,48 @@ end
 local function extra(depot,name)
  return not C.targets[name] and not (depot.missing and depot.missing.name==name)
 end
+-- Buildable extras (poles, lamps, robots...) are the player's: the wagon carries
+-- them for its robots, after the track materials. Site products are left home.
+local function buildable(name)
+ local item=prototypes.item[name]
+ return item~=nil and (item.place_result~=nil or item.place_as_tile_result~=nil)
+end
 function I.extras_empty(depot)
  local cargo=I.cargo(depot)
  if not cargo then return true end
  for _,item in pairs(cargo.get_contents()) do
-  if extra(depot,item.name) then return false end
+  if extra(depot,item.name) and not buildable(item.name) then return false end
  end
  return true
 end
-local function unload_extras(depot,source,cargo)
+local function unload_extras(depot,source,cargo,keep_buildable)
  for i=1,#cargo do
   local stack=cargo[i]
-  if stack.valid_for_read and extra(depot,stack.name) then
+  if stack.valid_for_read and extra(depot,stack.name) and not (keep_buildable and buildable(stack.name)) then
    local inserted=source.insert(stack)
    if inserted==stack.count then stack.clear()
    elseif inserted>0 then stack.count=stack.count-inserted end
   end
  end
+end
+local function load_player_items(depot,source,cargo)
+ for _,item in pairs(source.get_contents()) do
+  if extra(depot,item.name) and buildable(item.name) then I.transfer(source,cargo,item.name,item.quality,item.count) end
+ end
+end
+local function top_up(source,target,name,quality,goal)
+ local wanted=math.min(math.max(0,goal-target.get_item_count{name=name,quality=quality}),source.get_item_count{name=name,quality=quality})
+ return wanted>0 and I.transfer(source,target,name,quality,wanted)<wanted
+end
+-- True when the wagon had no room left for a track material the stock holds.
+local function load_targets(depot,source,target)
+ local starved=false
+ for name,count in pairs(depot.targets) do
+  if Categories.allowed(depot,name) and top_up(source,target,name,"normal",count) then starved=true end
+ end
+ local m=depot.missing
+ if m and Categories.allowed(depot,m.category or m.name) and top_up(source,target,m.name,m.quality,m.count) then starved=true end
+ return starved
 end
 function I.load(depot)
  if not (depot.entity and depot.entity.valid) then return false end
@@ -212,14 +237,12 @@ function I.load(depot)
  if not source then return false end
  local target=I.cargo(depot)
  if not target then return false end
- -- First free the wagon slots taken by site products.
- unload_extras(depot,source,target)
- for name,count in pairs(depot.targets) do
-  if Categories.allowed(depot,name) then I.transfer(source,target,name,"normal",math.max(0,count-target.get_item_count{name=name,quality="normal"})) end
- end
- if depot.missing and Categories.allowed(depot,depot.missing.category or depot.missing.name) then
-  local m=depot.missing
-  I.transfer(source,target,m.name,m.quality,math.max(0,m.count-target.get_item_count{name=m.name,quality=m.quality}))
+ -- Site products always go home; the player's items only make room when the
+ -- track materials do not fit, and come back last.
+ unload_extras(depot,source,target,true)
+ if load_targets(depot,source,target) then
+  unload_extras(depot,source,target,false)
+  load_targets(depot,source,target)
  end
  load_fuel(depot,source)
  if Categories.allowed(depot,"rail") then I.transfer(depot.recovery,target,"rail","normal",depot.recovery.get_item_count("rail")) end
@@ -235,6 +258,8 @@ function I.load(depot)
    end
   end
  end
+ -- The player's buildable items fill whatever room is left.
+ load_player_items(depot,source,target)
  I.unload_burnt(depot)
  return true
 end

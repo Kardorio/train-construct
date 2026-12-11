@@ -7,7 +7,7 @@ local Categories=require("scripts.categories")
 local Tools=require("scripts.train-tools")
 local Obstacles=require("scripts.obstacles")
 local W={}
-local next_ghost
+local next_ghost,robot_stop
 local directions={defines.rail_direction.front,defines.rail_direction.back}
 local connections={defines.rail_connection_direction.straight,defines.rail_connection_direction.left,defines.rail_connection_direction.right}
 local function train(d) return d.head and d.head.valid and d.head.train end
@@ -126,13 +126,16 @@ function W.block(d,state,message)
  local t=train(d)
  if t and t.speed==0 then t.manual_mode=true;d.auto_controlled=false end
 end
+local function halt(t)
+ guard(function()
+  t.manual_mode=true
+  if t.valid then t.speed=0 end
+ end)
+end
 function W.obstructed(d)
  local t=train(d)
  if t and (#t.passengers>0 or (t.manual_mode and t.speed~=0)) then W.pause(d);return false end
- if t then guard(function()
-  t.manual_mode=true
-  if t.valid then t.speed=0 end
- end) end
+ if t then halt(t) end
  if not F.valid(d) then F.damage(d);return false end
  d.auto_controlled=false
  Tools.clear(d)
@@ -470,6 +473,29 @@ local function clear_step(d,ghost,contact)
  if done then d.cleared=(d.cleared or 0)+1;Tools.pulse(d,contact);return end
  if why=="materials" or why=="full" then refill_rails(d) else W.obstructed(d) end
 end
+local function wagon_robots(d)
+ local network=d.wagon and d.wagon.valid and d.wagon.logistic_network
+ return network and network.all_construction_robots>0 and network
+end
+-- The wagon's robots only leave a stopped train: every N rails built, the train
+-- stops and waits for them. N comes from a map setting, 0 never stops.
+robot_stop=function(d)
+ local every=settings.global["ct-robot-stop-rails"].value
+ if every==0 then return false end
+ d.robot_rails=(d.robot_rails or 0)+1
+ if d.robot_rails<every or not wagon_robots(d) then return false end
+ d.robot_rails=0
+ halt(train(d))
+ d.auto_controlled=false;d.state="robots";d.robot_since=game.tick
+ return true
+end
+local function wait_robots(d)
+ if game.tick<d.robot_since+C.robot_launch then return end
+ local network=wagon_robots(d)
+ if network and network.available_construction_robots<network.all_construction_robots and game.tick<d.robot_since+C.robot_wait then return end
+ d.robot_since=nil
+ if d.anchor and d.anchor.valid then drive(d,d.anchor,d.direction,"build") else d.state="idle" end
+end
 local function build(d)
  if I.low_fuel(d) then refill_rails(d);return end
  if not (d.anchor and d.anchor.valid) then d.task=nil;d.state="idle";return end
@@ -511,6 +537,7 @@ local function build(d)
  if not direction then W.block(d,"contact","rail");return end
  W.visit(d,real);R.from_rail(real)
  d.anchor=real;d.direction=direction;d.task=nil
+ if robot_stop(d) then return end
  drive(d,real,direction,"build")
 end
 finish_accessory=function(d,moving)
@@ -642,6 +669,7 @@ function W.tick(d)
    else d.state="idle";d.next_dispatch=game.tick end
   end
  elseif d.state=="build" then build(d)
+ elseif d.state=="robots" then wait_robots(d)
  elseif d.state=="accessory" then finish_accessory(d)
  elseif d.state=="accessories" then
   local rails=dispatch(d)

@@ -14,7 +14,11 @@ local function same(a,b)
 end
 local expected={version=1,categories={rail=false,["rail-signal"]=true,["rail-chain-signal"]=false,["train-stop"]=true},
  targets={rail=127,["rail-signal"]=0,["rail-chain-signal"]=99999,["train-stop"]=23},
- fuel_target=73,bot_enabled=true,circuit={read_contents=false,read_empty_slots=true}}
+ fuel_target=73,bot_enabled=true,circuit={read_contents=false,read_empty_slots=true,contents_red=true,contents_green=true}}
+-- Categories added after this fixture (landfill, explosives, ramps...) keep their defaults.
+for name,count in pairs(C.targets) do
+ if expected.categories[name]==nil then expected.categories[name]=true;expected.targets[name]=count end
+end
 local function assert_settings(d)
  check(same(S.encode(d),expected),"restoration mismatch "..helpers.table_to_json(S.encode(d)))
  check(not d.enabled and d.state=="paused" and not d.auto_controlled and d.head.train.manual_mode,"import did not pause")
@@ -337,7 +341,10 @@ local function native(test)
  check(not d.bot_enabled and storage.ct.policies[d.force_index..":"..d.surface_index]==0,"reservation disable not counted")
  R.tick()
  for _,g in ipairs(ghosts) do check(g.force==game.forces.player,"disabled reservation kept a ghost") end
- for _,value in pairs(d.categories) do check(value==false,"all-disabled categories lost") end
+ local disabled={rail=true,["rail-signal"]=true,["rail-chain-signal"]=true,["train-stop"]=true}
+ for name,value in pairs(d.categories) do
+  if disabled[name] then check(value==false,"all-disabled categories lost") else check(value==true,"category missing from the payload lost its default") end
+ end
  entity.copy_settings(storage.ct.depots[test.source].entity,player);assert_settings(d)
  -- Copying into a real ghost preserves its other mods' tags; exporting that
  -- ghost uses the same versioned data, without a runtime depot record.

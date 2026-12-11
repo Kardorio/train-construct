@@ -19,7 +19,7 @@ def main():
         project = Path(directory)
         # Build through the standard packager, without rewriting the parent's archives.
         for name in ("build.sh", "info.json", "data.lua", "data-updates.lua",
-                     "data-final-fixes.lua", "control.lua", "README.md", "changelog.txt", "LICENSE"):
+                     "settings.lua", "data-final-fixes.lua", "control.lua", "README.md", "changelog.txt", "LICENSE"):
             if (ROOT / name).exists():
                 shutil.copy2(ROOT / name, project / name)
         for name in ("scripts", "prototypes", "locale", "graphics"):

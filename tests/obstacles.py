@@ -20,7 +20,7 @@ from factorio_test_engine import executable, isolated_environment
 def copy_project(project):
     project.mkdir()
     for name in ("build.sh", "info.json", "data.lua", "data-updates.lua",
-                 "data-final-fixes.lua", "control.lua", "README.md", "changelog.txt",
+                 "settings.lua", "data-final-fixes.lua", "control.lua", "README.md", "changelog.txt",
                  "LICENSE", "thumbnail.png"):
         if (ROOT / name).exists():
             shutil.copy2(ROOT / name, project / name)
@@ -44,9 +44,13 @@ def mutate(mod, mutation):
         source = source[:start] + source[start:].replace(old, "", 1)
     elif mutation == "payment":
         start, end = source.index("local function build(d)"), source.index("finish_accessory=function")
-        old = "if not Obstacles.can_place(d,option.record.entity) then W.obstructed(d);return end"
-        assert source[start:end].count(old) == 1, "Payment mutation hook changed"
-        source = source[:start] + source[start:end].replace(old, "", 1) + source[end:]
+        # Since obstacle clearing, two guards protect the payment, each enough alone.
+        body = source[start:end]
+        for old in ("if not Obstacles.can_place(d,option.record.entity) then W.obstructed(d);return end",
+                    "if not Obstacles.placeable(d,ghost) then clear_step(d,ghost,contact);return end"):
+            assert body.count(old) == 1, "Payment mutation hook changed"
+            body = body.replace(old, "", 1)
+        source = source[:start] + body + source[end:]
     elif mutation == "stop":
         old = "if t.valid then t.speed=0 end"
         assert source.count(old) == 1, "Stop mutation hook changed"

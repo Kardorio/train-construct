@@ -91,7 +91,7 @@ def main():
         work = Path(directory)
         project = work / "project"
         project.mkdir()
-        for name in ("build.sh", "info.json", "data.lua", "data-updates.lua", "data-final-fixes.lua",
+        for name in ("build.sh", "info.json", "settings.lua", "data.lua", "data-updates.lua", "data-final-fixes.lua",
                      "control.lua", "README.md", "changelog.txt", "LICENSE", "thumbnail.png"):
             if (ROOT / name).exists():
                 shutil.copy2(ROOT / name, project / name)

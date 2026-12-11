@@ -12,7 +12,7 @@ Designed for expanding large railway networks and city blocks.
 
 Place the workshop on clear ground and rotate it with **R before placement**. It lays its own through track and creates its complete machine: **locomotive — materials wagon — locomotive**. Connect both ends to your railway network.
 
-The workshop has a **100-slot inventory**, accessible manually or with inserters along its outer side. The materials wagon also has 100 slots. Supply construction materials and compatible fuel through the workshop; at the depot, it loads the wagon and fuels both locomotives.
+The workshop has a **100-slot inventory**, accessible manually or with inserters along its outer side. The materials wagon has 100 slots by default (**Construction wagon size** startup setting). Supply construction materials and compatible fuel through the workshop; at the depot, it loads the wagon and fuels both locomotives.
 
 **Only one construction train per planet.** The train belongs to its workshop and works in both directions.
 
@@ -31,6 +31,14 @@ Before building a blocked rail, ramp or support, the train clears its footprint 
 - it **cuts down trees and rocks**. Wood, stone and other products (such as Pyanodon moss) go to the wagon and are unloaded into the workshop back home. Nothing is voided: when the wagon is full, the train goes back to empty it.
 
 None of this is reserved: your robots can still do the same work, on the track or anywhere else. Buildings and vehicles remain obstacles: construction waits until they are removed, then the train resumes. Another buildable branch can be handled in the meantime.
+
+## Robots aboard the wagon
+
+The materials wagon has an **equipment grid**, the same as the power armor's; a grid that another mod gives to the vanilla cargo wagon takes its place. Fit it with a power source and personal roboports, carry construction robots and the items they need, and they build the rest of your blueprint around the track: poles, lamps, walls…
+
+- At the workshop, track materials are loaded first. Buildable items from the workshop stock (poles, lamps, robots…) then fill the remaining room and stay aboard between trips. They go back to the stock only when the track materials need the room.
+- Rolling stock only sends its robots while stopped. The map setting **Stop for the wagon's robots every N rails** makes the train stop after that many rails and wait for its robots to come back (one minute at most). The smaller the value, the more is built along the way, and the slower the site goes.
+- At **0**, the default, the train never stops for them: its robots only work during its other stops (signals, clearing, end of the job).
 
 ## See around the train
 
@@ -60,7 +68,7 @@ Disable this setting to let robots build those categories again. Categories excl
 ## Fuel, unloading and circuit networks
 
 - Compatible locomotive fuels are supported, including modded fuels and item qualities. Fuel targets are measured in energy for each locomotive.
-- When docked, the locomotives unload their burnt-fuel results, including **Pyanodon ash**, and the wagon unloads anything that is not a construction material (wood, stone…). Remove them from the workshop with inserters. If storage is full, departure waits until unloading can finish.
+- When docked, the locomotives unload their burnt-fuel results, including **Pyanodon ash**, and the wagon unloads its site products (wood, stone…). Buildable items stay aboard for the wagon's robots. Remove them from the workshop with inserters. If storage is full, departure waits until unloading can finish.
 - The panel's **Circuit** block sends, each on the red and/or green wire of your choice:
   - the workshop **stock contents**, including qualities, kept in sync with the building's native setting;
   - the **missing items**: for each active category, what is still needed to reach its target (stock and wagon counted), plus departure fuel and any shortage found on site. Handy to drive a supply train.
