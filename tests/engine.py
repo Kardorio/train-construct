@@ -20,7 +20,7 @@ BINARY=executable()
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--variant",choices=("prototype","portal","beta"),default="prototype")
-    parser.add_argument("--scenario",choices=("engine","engine-north","engine-stop","singleton","filters","concurrency","concurrency-keep","module-north","module-east","module-south","module-west","elevated","wagon-items","wagon-robots"),default="engine")
+    parser.add_argument("--scenario",choices=("engine","engine-north","engine-stop","singleton","filters","concurrency","concurrency-keep","module-north","module-east","module-south","module-west","elevated","wagon-items","wagon-robots","accessories","accessories-contact"),default="engine")
     parser.add_argument("--mutation",choices=("unpaired-signal","wrong-signal-pair","module-rollback","module-rollback-borrowed","module-rotation","module-foreign-traffic","module-foreign-borrowed","module-borrowed-rails","module-home-axis","module-damage-stop","filters-reservation","filters-load","elevated-support","elevated-ramp"))
     args=parser.parse_args()
     scenario=args.scenario
@@ -101,9 +101,10 @@ def main():
         fixtures=mod/"test-fixtures";fixtures.mkdir()
         shutil.copy2(ROOT/"tests/fixtures/rail_loop.lua",fixtures/"rail_loop.lua")
         shutil.copy2(ROOT/"tests/circuit_stock.lua",fixtures/"circuit_stock.lua")
-        source=(ROOT/"tests"/("wagon_robots.lua" if scenario=="wagon-robots" else "wagon_items.lua" if scenario=="wagon-items" else "elevated.lua" if scenario=="elevated" else "engine.lua" if scenario.startswith("engine") else "depot_module.lua" if scenario.startswith("module-") else "filters.lua" if scenario=="filters" else "singleton.lua" if scenario=="singleton" else "concurrency.lua")).read_text()
+        source=(ROOT/"tests"/("accessories.lua" if scenario.startswith("accessories") else "wagon_robots.lua" if scenario=="wagon-robots" else "wagon_items.lua" if scenario=="wagon-items" else "elevated.lua" if scenario=="elevated" else "engine.lua" if scenario.startswith("engine") else "depot_module.lua" if scenario.startswith("module-") else "filters.lua" if scenario=="filters" else "singleton.lua" if scenario=="singleton" else "concurrency.lua")).read_text()
         if scenario.startswith("module-"):source="local native_player=true;local heading="+str({"module-north":0,"module-east":4,"module-south":8,"module-west":12}[scenario])+"\n"+source
         if scenario.startswith("engine"):source="local north="+str(scenario=="engine-north").lower()+";local stopped="+str(scenario=="engine-stop").lower()+"\n"+source
+        if scenario.startswith("accessories"):source="local fallback_only="+str(scenario=="accessories-contact").lower()+"\n"+source
         if scenario.startswith("concurrency"):source="local keep_both="+str(scenario=="concurrency-keep").lower()+"\n"+source
         with (mod/"control.lua").open("a") as stream:stream.write("\n"+source)
         if scenario=="wagon-items":
@@ -182,7 +183,7 @@ def main():
             assert "CT_TEST SUCCESS" in output,"Missing runtime completion marker"
             checkpoints=list(write.rglob("*ct-midmission*.zip"))
             assert checkpoints,"No actual mid-mission save produced"
-            result=subprocess.run(base+["--benchmark",str(checkpoints[0]),"--benchmark-ticks","12001" if scenario in ("filters","wagon-robots") else "6001","--benchmark-runs","1"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=55)
+            result=subprocess.run(base+["--benchmark",str(checkpoints[0]),"--benchmark-ticks","12001" if scenario in ("filters","wagon-robots","accessories","accessories-contact") else "6001","--benchmark-runs","1"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=55)
             logs.append(result.stdout)
             if result.returncode:raise RuntimeError(result.stdout[-8000:])
             assert "CT_TEST SUCCESS lifecycle" in result.stdout,"Reloaded mission did not finish"

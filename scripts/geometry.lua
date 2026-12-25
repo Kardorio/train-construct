@@ -29,6 +29,30 @@ function G.rail_contact(entity, joint)
  if not G.same(tip,joint) then return nil end
  return {length=length,angle=angle,entity=entity}
 end
+-- On a tight bend the locomotive axis leaves the rail tangent and rail_contact
+-- rejects a train that did reach the joint. The engine then settles it: one end
+-- of the stopped train stands on the anchor rail and points to the joint, or on
+-- the rail right before it, as train ends are measured at the bogies. Length
+-- and angle are clamped to the range the visual tool can draw.
+function G.train_contact(head,rear,anchor,direction,joint)
+ local strict=G.rail_contact(head,joint) or G.rail_contact(rear,joint)
+ if strict then return strict end
+ local train=head.train
+ if not train or train.speed~=0 then return nil end
+ local entry=anchor.get_rail_end(1-direction).location.position
+ for _,ending in ipairs{train.front_end,train.back_end} do
+  local on_anchor=ending.rail==anchor
+  if (on_anchor and ending.direction==direction) or (not on_anchor and G.same(ending.location.position,entry)) then
+   local entity=G.distance(head.position,joint)<=G.distance(rear.position,joint) and head or rear
+   local a=entity.orientation*2*math.pi
+   local vx,vy=math.sin(a),-math.cos(a)
+   local dx,dy=joint.x-entity.position.x,joint.y-entity.position.y
+   local rod,side=dx*vx+dy*vy-3,dx*(-vy)+dy*vx
+   return {length=math.max(0.8,math.min(1.2,math.sqrt(rod*rod+side*side))),
+    angle=math.max(-math.pi/6,math.min(math.pi/6,math.atan2(side,rod))),entity=entity}
+  end
+ end
+end
 function G.side_contact(entity, position)
  if not (entity and entity.valid) then return false end
  local a=entity.orientation*2*math.pi

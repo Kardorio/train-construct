@@ -1,4 +1,25 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.1
+Date: 2026-12-23
+  Changes:
+    - Add the "Pathfinding limit" map setting, high enough by default for very large networks.
+    - Add the "Radar following the train" map setting, on by default, to turn off the live view around
+      the train if it slows down the map view.
+    - A signal or train stop that fails three times in a row is set aside for ten minutes, still
+      reserved for the train, which does the rest of its work meanwhile. Start retries at once.
+  Bugfixes:
+    - Fix the train standing still, longer and longer as the network grows, between the last rail and
+      the first signals.
+    - Fix the train waiting on the main line, blocking other trains, when all the signals and stops
+      left were postponed. It now waits at its depot.
+    - Fix the train driving to signals and stops it had no item for, then staying at the depot until
+      the item was delivered. They are shown as missing and no longer hold back other work.
+    - Fix distant work taken for unreachable on large networks.
+    - Fix planned track starting from rails older than Factorio 2.0 never being built.
+    - Fix planned signals and stops only noticed minutes after a player laid the rail beside them.
+    - Fix a train with no way home from an unfinished branch ignoring new rails planned to finish it.
+    - Make contact with signals and with the end of the track more reliable, in tight bends too.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2026-12-11
   Features:

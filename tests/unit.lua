@@ -1,6 +1,7 @@
 -- 001-AC19 / 001-AC12: exercise actual recovery and retry modules with API doubles.
 package.path="./?.lua;"..package.path
 defines={inventory={cargo_wagon=1}}
+settings={global={["ct-path-steps"]={value=1000000}}}
 local C=require("scripts.constants")
 local Geometry=require("scripts.geometry")
 assert(Geometry.same({x=1,y=2},{1,2}),"MapPosition must accept named and array coordinates")
@@ -8,14 +9,16 @@ assert(not Geometry.same({1,2},{x=2,y=2}))
 local drops
 local function reset()
  drops=0
- storage={ct={depots={},claims={[77]=1},components={}}}
+ storage={ct={depots={},ghosts={},claims={[77]=1},components={}}}
  game={tick=100,surfaces={[1]={spill_item_stack=function(spec)
   if spec.stack.name==C.depot then drops=drops+spec.stack.count end
   return {}
  end}}}
 end
 package.loaded["scripts.registry"]={policy=function() end,frontier_ids=function() return storage.ct.frontier_order,storage.ct.frontier_revision or 0 end}
-package.loaded["scripts.inventory"]={spill=function() return true end,unload_burnt=function() return true end}
+package.loaded["scripts.inventory"]={spill=function() return true end,unload_burnt=function() return true end,
+ cargo=function(d) return d.test_cargo or {} end,stock=function(d) return d.test_stock end,
+ cost=function(ghost,inventory) if not inventory.empty then return {name=ghost.ghost_name,quality="normal",count=1} end end}
 package.loaded["scripts.geometry"]=Geometry
 local F=require("scripts.factory")
 local function machine()
@@ -86,7 +89,7 @@ storage.ct.ghosts[65]={entity={valid=true,ghost_name="straight-rail"},owner=1,su
 storage.ct.frontiers[65]={anchors={{rail=rail,direction=0}}}
 local calls=0
 game.train_manager={request_train_path=function() calls=calls+1;return {found_path=false} end}
-local d={id=1,head={valid=true,train={id=1,passengers={},speed=0}},enabled=true,state="idle",force_index=1,surface_index=1,frontier_cursor=1,frontier_revision=0,visited={},pending={[99]={}}}
+local d={id=1,head={valid=true,train={id=1,passengers={},speed=0}},enabled=true,state="idle",force_index=1,surface_index=1,frontier_cursor=1,frontier_revision=0,visited={},discovery_tick=math.huge,pending={[99]={}}}
 for _=1,2 do storage.ct.path_budget=1;W.tick(d);assert(d.state=="idle" and calls==0,"Accessories started before all frontier pages were scanned") end
 storage.ct.path_budget=1;W.tick(d)
 assert(calls==1 and d.state=="accessories","Later frontier page was never queried")
@@ -109,7 +112,7 @@ game.train_manager={request_train_path=function(spec)
  for _,goal in ipairs(spec.goals) do seen[goal.rail.index]=true end
  return {found_path=false}
 end}
-local d={id=1,head={valid=true,train={id=1,passengers={},speed=0}},enabled=true,state="idle",force_index=1,surface_index=1,frontier_cursor=1,frontier_revision=0,visited={},pending={[99]={}}}
+local d={id=1,head={valid=true,train={id=1,passengers={},speed=0}},enabled=true,state="idle",force_index=1,surface_index=1,frontier_cursor=1,frontier_revision=0,visited={},discovery_tick=math.huge,pending={[99]={}}}
 W.tick(d)
 assert(d.state=="idle" and not seen[17],"Partial frontier was marked complete at the goal limit")
 storage.ct.path_budget=1;W.tick(d)
@@ -226,15 +229,15 @@ do
  local t={id=1,speed=0,passengers={}}
  local near={valid=true,position={x=20,y=0}}
  local far={valid=true,position={x=200,y=0}}
- storage.ct.ghosts[200]={entity={valid=true,ghost_name="train-stop",position={x=20,y=0}}}
- storage.ct.ghosts[1]={entity={valid=true,ghost_name="train-stop",position={x=200,y=0}}}
- local d={id=1,head={valid=true,train=t,position={x=0,y=0},orientation=0},rear={valid=true,position={x=0,y=10},orientation=0},enabled=true,state="accessories",pending={[200]={rail=near},[1]={rail=far}}}
+ storage.ct.ghosts[200]={entity={valid=true,ghost_name="train-stop",quality={name="normal"},position={x=20,y=0}}}
+ storage.ct.ghosts[1]={entity={valid=true,ghost_name="train-stop",quality={name="normal"},position={x=200,y=0}}}
+ local d={id=1,head={valid=true,train=t,position={x=0,y=0},orientation=0},rear={valid=true,position={x=0,y=10},orientation=0},enabled=true,state="accessories",discovery_tick=math.huge,pending={[200]={rail=near},[1]={rail=far}}}
  local query
  game.train_manager={request_train_path=function(spec) query=spec;return {found_path=true,goal_index=1} end}
  W.tick(d)
  assert(d.accessory==200 and d.destination==near,"Accessory choice followed IDs instead of proximity")
  assert(query.shortest_path and #query.goals==4,"Nearby accessories were not compared by native route")
- storage.ct.claims={};storage.ct.ghosts={[300]={entity={valid=true,ghost_name="train-stop",position={x=1,y=0}}}};storage.ct.path_budget=1
+ storage.ct.claims={};storage.ct.ghosts={[300]={entity={valid=true,ghost_name="train-stop",quality={name="normal"},position={x=1,y=0}}}};storage.ct.path_budget=1
  d.pending={[300]={rail=near}};d.state="accessories";d.accessory=nil;t.schedule=nil
  local inventory=package.loaded["scripts.inventory"]
  inventory.low_fuel=function() return false end
@@ -243,14 +246,14 @@ do
  package.loaded["scripts.registry"].unregister=function(id) storage.ct.claims[id]=nil;storage.ct.ghosts[id]=nil end
  W.tick(d)
  assert(revived and not d.pending[300] and t.schedule==nil,"Accessory already in contact caused a new train journey")
- storage.ct.ghosts[302]={entity={valid=true,ghost_name="train-stop",position={x=1,y=0}}};storage.ct.path_budget=1
+ storage.ct.ghosts[302]={entity={valid=true,ghost_name="train-stop",quality={name="normal"},position={x=1,y=0}}};storage.ct.path_budget=1
  d.pending={[302]={rail=near}};d.state="accessories";t.speed=.1;revived=false
  W.tick(d)
  assert(not revived and d.state=="travelling","Immediate accessory pose occurred while the train was moving")
  t.speed=0;storage.ct.claims={};storage.ct.path_budget=1
  d.pending={[301]={rail=near,retry=game.tick+500},[303]={rail=near}}
- storage.ct.ghosts[301]={entity={valid=true,ghost_name="train-stop",position={x=20,y=0}}}
- storage.ct.ghosts[303]={entity={valid=true,ghost_name="train-stop",position={x=1,y=0}}}
+ storage.ct.ghosts[301]={entity={valid=true,ghost_name="train-stop",quality={name="normal"},position={x=20,y=0}}}
+ storage.ct.ghosts[303]={entity={valid=true,ghost_name="train-stop",quality={name="normal"},position={x=1,y=0}}}
  storage.ct.claims[303]=999;storage.ct.depots[999]={};d.state="accessories"
  W.tick(d)
  assert(d.state=="accessories" and d.accessory_wait==game.tick+500,"Deferred accessories caused an unnecessary depot trip")
@@ -262,14 +265,15 @@ end
 
 do
  reset()
- defines.inventory={cargo_wagon=1}
+ defines.inventory={cargo_wagon=1,chest=2}
  local inventory=assert(loadfile("scripts/inventory.lua"))()
  local counts={rail=200}
  local cargo={get_item_count=function(item) return counts[type(item)=="table" and item.name or item] or 0 end,
   get_contents=function() local out={} for name,count in pairs(counts) do if count>0 then out[#out+1]={name=name,quality="normal",count=count} end end return out end}
  prototypes={item={coal={fuel_value=4000000},rail={localised_name="Rail"},["rail-signal"]={localised_name="Signal"}}}
+ local stored={["rail-signal"]=5}
  local loco={valid=true,burner={remaining_burning_fuel=0},get_fuel_inventory=function() return {} end,get_burnt_result_inventory=function() end}
- local depot={wagon={valid=true,get_inventory=function() return cargo end},head=loco,rear=loco,fuel_target=0,targets={rail=200,["rail-signal"]=2}}
+ local depot={stock={valid=true,get_inventory=function() return {get_item_count=function(item) return stored[item.name] or 0 end} end},wagon={valid=true,get_inventory=function() return cargo end},head=loco,rear=loco,fuel_target=0,targets={rail=200,["rail-signal"]=2}}
  storage.ct.frontier_order={1}
  assert(inventory.ready(depot),"Initial loading waited for accessories missing from the stock")
  counts.rail=50
@@ -295,6 +299,9 @@ do
  assert(inventory.ready(depot),"Rail refill waited for optional accessories")
  depot.refill_mode="accessories";depot.missing={name="rail-signal",quality="normal",count=2}
  assert(not inventory.ready(depot),"Accessory refill ignored its required material")
+ stored["rail-signal"]=0
+ assert(inventory.ready(depot),"Departure waited for an accessory missing from the stock")
+ stored["rail-signal"]=5
  counts.rail=0;counts["rail-signal"]=2
  assert(inventory.ready(depot),"Accessory refill waited for unrelated rails")
  for _,state in ipairs{"travelling","build"} do
@@ -456,21 +463,52 @@ end
 
 do
  reset()
- local d,t=machine()
- d.enabled=true;d.auto_controlled=false;d.state="idle";d.categories={rail=false}
- d.discovery_revision=0;d.pending={[5]={rail={valid=true}}};d.visited={}
- for i=1,200 do d.visited[i]={valid=true,unit_number=i} end
- storage.ct.dirty={};storage.ct.dirty_head=1;storage.ct.path_budget=1
- local visit,visits=W.visit,0
- W.visit=function() visits=visits+1 end
- local ticks=0
- repeat W.tick(d);ticks=ticks+1;assert(visits<=48*ticks,"Visited rails were rescanned in a single tick")
- until d.state~="idle" or ticks>20
- assert(visits==200 and d.state=="accessories","Spread rescan did not cover every visited rail")
- d.state="idle";W.tick(d)
- assert(visits==200 and d.state=="accessories","Unchanged ghosts triggered another full rescan")
- W.visit=visit
- print("CT_UNIT SUCCESS: visited rails are rescanned in bounded slices")
+ local function ghost(name) return {entity={valid=true,ghost_name=name,quality={name="normal"},position={x=50,y=50},
+  ghost_prototype={items_to_place_this={{name=name,count=1}}}}} end
+ local function worker(state)
+  storage.ct.ghosts={[5]=ghost("rail-signal")};storage.ct.dirty={};storage.ct.dirty_head=1;storage.ct.path_budget=1
+  storage.ct.frontier_order={};storage.ct.frontiers={}
+  local t={id=1,speed=0,passengers={},get_rails=function() return {} end}
+  return {id=1,head={valid=true,train=t,position={x=0,y=0},orientation=0},rear={valid=true,position={x=0,y=10},orientation=0},
+   enabled=true,auto_controlled=false,state=state,visited={},discovery_tick=math.huge,pending={[5]={rail={valid=true}}}}
+ end
+ local home,at_home=W.home,package.loaded["scripts.factory"].at_home
+ local trips=0
+ W.home=function(d,reason) trips=trips+1;d.trip=reason end
+ -- Thousands of travelled rails must not delay the signals already known.
+ local d=worker("idle")
+ for i=1,3000 do d.visited[i]={valid=true,unit_number=i} end
+ storage.ct.dirty={1}
+ d.pending[5].retry=game.tick+1800;d.pending[5].early=true
+ W.tick(d)
+ assert(d.state=="accessories" and not d.pending[5].retry,"Known accessories waited after the last rail")
+ -- Unreachable three times in a row: set aside, still pending, waiting at home.
+ package.loaded["scripts.factory"].at_home=function() return false end
+ game.train_manager={request_train_path=function() return {found_path=false} end}
+ for try=1,3 do
+  d.state="accessories";storage.ct.path_budget=1
+  W.tick(d)
+  assert(d.pending[5].fails==try,"Failed route not counted")
+  if try<3 then game.tick=d.pending[5].retry end
+ end
+ assert(d.pending[5].retry==game.tick+36000,"Repeated failure not set aside")
+ trips=0;d.state="accessories";storage.ct.path_budget=1;W.tick(d)
+ assert(trips==1 and d.trip=="home","Train waited on the main line for a postponed accessory")
+ storage.ct.rail_revision=1;game.tick=game.tick+300;storage.ct.path_budget=1;d.state="accessories";W.tick(d)
+ assert(d.pending[5].fails==4,"New track did not wake an unreachable accessory")
+ -- Nothing aboard: fetch from the stock, or stay home when it has none either.
+ d=worker("accessories");d.test_cargo={empty=true};d.test_stock={empty=true};trips=0
+ W.tick(d)
+ assert(trips==1 and d.trip=="home" and d.missing.name=="rail-signal","Train drove to an accessory it cannot place")
+ d=worker("accessories");d.test_cargo={empty=true};d.test_stock={}
+ W.tick(d)
+ assert(d.trip=="refill" and d.refill_mode=="accessories","Stocked accessory not fetched")
+ package.loaded["scripts.factory"].at_home=function() return true end
+ d=worker("accessories");d.test_cargo={empty=true};d.test_stock={empty=true};trips=0
+ W.tick(d)
+ assert(trips==0 and d.state=="idle","Train travelled to its own depot")
+ W.home=home;package.loaded["scripts.factory"].at_home=at_home
+ print("CT_UNIT SUCCESS: prompt accessories, bounded attempts and no trip without material")
 end
 
 do

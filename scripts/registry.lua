@@ -141,8 +141,9 @@ function R.frontier(record,rail,direction)
  frontier_changed(record)
 end
 function R.from_rail(rail)
- if not (rail and rail.valid and C.rail_types[rail.name]) then return end
+ if not (rail and rail.valid and (C.rail_types[rail.name] or C.legacy_rails[rail.name])) then return end
  data().ghost_revision=(data().ghost_revision or 0)+1
+ data().rail_revision=(data().rail_revision or 0)+1
  local owner=rail.force.index
  for _,d in ipairs{defines.rail_direction.front,defines.rail_direction.back} do
   for _,ext in ipairs(rail.get_rail_end(d).get_rail_extensions("rail")) do
@@ -155,7 +156,7 @@ local function discover(id)
  if not (record and record.entity.valid and record.rail) then return end
  local ghost=record.entity
  local p=ghost.position
- local rails=ghost.surface.find_entities_filtered{area={{p.x-12,p.y-12},{p.x+12,p.y+12}},type=C.track_types,force=game.forces[record.owner]}
+ local rails=ghost.surface.find_entities_filtered{area={{p.x-12,p.y-12},{p.x+12,p.y+12}},type=C.anchor_types,force=game.forces[record.owner]}
  for _,rail in pairs(rails) do
   for _,d in ipairs{defines.rail_direction.front,defines.rail_direction.back} do
    for _,ext in ipairs(rail.get_rail_end(d).get_rail_extensions("rail")) do

@@ -354,9 +354,13 @@ function I.ready(depot)
  if not cargo then return false,{"ct.cargo-missing"} end
  local m=depot.missing
  local key=m and (m.category or m.name)
+ -- An accessory the stock does not hold at all is requested, never awaited: it
+ -- would hold back every other job.
+ local stock=I.stock(depot)
+ local function out_of_stock(name,quality) return not stock or stock.get_item_count{name=name,quality=quality}==0 end
  if m and Categories.allowed(depot,key) and (not C.accessory_types[key] or depot.refill_mode=="accessories") then
   local deficit=m.count-cargo.get_item_count{name=m.name,quality=m.quality}
-  if deficit>0 then return false,{"ct.missing",prototypes.item[m.name].localised_name,m.quality,deficit} end
+  if deficit>0 and not (C.accessory_types[key] and out_of_stock(m.name,m.quality)) then return false,{"ct.missing",prototypes.item[m.name].localised_name,m.quality,deficit} end
  end
  local rails=depot.refill_mode~="accessories" and rail_work(depot)
  local demand=not rails and accessory_demand(depot)
@@ -372,6 +376,7 @@ function I.ready(depot)
   elseif not C.accessory_types[name] then needed=track and math.min(count,track[name] or 0) or 0
   else needed=demand and math.min(count,demand[name] or 0) or 0 end
   local deficit=needed-cargo.get_item_count{name=name,quality="normal"}
+  if deficit>0 and C.accessory_types[name] and out_of_stock(name,"normal") then deficit=0 end
   if Categories.allowed(depot,name) and deficit>0 then
    return false,{"ct.missing",prototypes.item[name].localised_name,"normal",deficit}
   end

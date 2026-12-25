@@ -8,7 +8,7 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 def main():
-    for defect in ("force-scoped-fleet","detached-occupant","double-refund","blocked-worker","premature-accessories","lost-anchor","single-docking","lost-return","historical-frontiers","accessory-id-order","accessory-contact-trip","foreign-frontier-revision","sleeping-accessory","merged-frontier-cache","manual-takeover","building-quality"):
+    for defect in ("force-scoped-fleet","detached-occupant","double-refund","blocked-worker","premature-accessories","lost-anchor","single-docking","lost-return","historical-frontiers","accessory-id-order","accessory-contact-trip","foreign-frontier-revision","sleeping-accessory","merged-frontier-cache","manual-takeover","building-quality","slow-accessories"):
         with tempfile.TemporaryDirectory(prefix="ct-regression-") as directory:
             work=Path(directory)
             shutil.copytree(ROOT/"scripts",work/"scripts")
@@ -21,6 +21,10 @@ def main():
                 factory.write_text(source.replace(old,"if id~=depot.id and other.force_index==depot.force_index and other.surface_index==depot.surface_index then"))
             elif defect=="manual-takeover":
                 worker.write_text(worker.read_text().replace(' if d.auto_controlled and t.manual_mode then W.pause(d);return end',''))
+            elif defect=="slow-accessories":
+                source=worker.read_text();old="if job.early then job.early=nil;job.retry=nil end"
+                assert source.count(old)==1,"Early signal mutation hook changed"
+                worker.write_text(source.replace(old,""))
             elif defect=="building-quality":
                 factory.write_text(factory.read_text().replace('stack={name=C.depot,count=1,quality=depot.quality}','stack={name=C.depot,count=1}'))
             elif defect=="merged-frontier-cache":
@@ -80,7 +84,7 @@ def main():
                 worker.write_text(s[:start]+s[end:])
             run=subprocess.run([sys.executable,str(ROOT/"tests/run.py"),"--lint"],cwd=work,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
             assert run.returncode!=0,f"Regression test accepted {defect}"
-            expected={"force-scoped-fleet":"Other force bypassed the planet limit","detached-occupant":"Occupied detached rear must prevent withdrawal","double-refund":"tests/unit.lua","blocked-worker":"Blocked worker kept its claim","premature-accessories":"Accessories started before all frontier pages were scanned","lost-anchor":"Partial frontier was marked complete at the goal limit","single-docking":"Depot must support both docking directions","lost-return":"Failed reversing maneuver lost the pending refill","historical-frontiers":"Historical rail entries delayed accessory selection","accessory-id-order":"Accessory choice followed IDs instead of proximity","accessory-contact-trip":"Accessory already in contact caused a new train journey","foreign-frontier-revision":"Other domain restarted the current rail search","sleeping-accessory":"Released accessory slept until an unrelated retry deadline","merged-frontier-cache":"Merged frontier remains invisible in destination cache","manual-takeover":"Manual takeover was ignored before new work","building-quality":"Building recovery degraded its quality"}[defect]
+            expected={"force-scoped-fleet":"Other force bypassed the planet limit","detached-occupant":"Occupied detached rear must prevent withdrawal","double-refund":"tests/unit.lua","blocked-worker":"Blocked worker kept its claim","premature-accessories":"Accessories started before all frontier pages were scanned","lost-anchor":"Partial frontier was marked complete at the goal limit","single-docking":"Depot must support both docking directions","lost-return":"Failed reversing maneuver lost the pending refill","historical-frontiers":"Historical rail entries delayed accessory selection","accessory-id-order":"Accessory choice followed IDs instead of proximity","accessory-contact-trip":"Accessory already in contact caused a new train journey","foreign-frontier-revision":"Other domain restarted the current rail search","sleeping-accessory":"Released accessory slept until an unrelated retry deadline","merged-frontier-cache":"Merged frontier remains invisible in destination cache","manual-takeover":"Manual takeover was ignored before new work","building-quality":"Building recovery degraded its quality","slow-accessories":"Known accessories waited after the last rail"}[defect]
             assert expected in run.stdout,run.stdout
             print("CT_REGRESSION rejected "+defect,flush=True)
 if __name__=="__main__":main()

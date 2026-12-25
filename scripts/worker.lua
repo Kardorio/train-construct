@@ -55,7 +55,7 @@ function W.home(d,reason)
  local goals=F.home_goals(d)
  if #goals==0 then F.damage(d);return false end
  d.return_reason=reason or "home"
- local result=game.train_manager.request_train_path{train=train(d),goals=goals,steps_limit=16384}
+ local result=game.train_manager.request_train_path{train=train(d),goals=goals,steps_limit=C.path_steps()}
  if not result.found_path then
   if (d.return_attempts or 0)>=4 then W.block(d,"no-path","return");return false end
   -- Ask the engine for the straight rails around the train and keep those it
@@ -66,7 +66,7 @@ function W.home(d,reason)
   local rails
   for _,radius in ipairs{96,256} do
    rails={}
-   for _,rail in pairs(d.head.surface.find_entities_filtered{position=head,radius=radius,type="straight-rail",force=force}) do
+   for _,rail in pairs(d.head.surface.find_entities_filtered{position=head,radius=radius,type=C.straight_types,force=force}) do
     local number=rail.unit_number
     if d.visited[number] then
      local p=rail.position
@@ -102,9 +102,9 @@ function W.search_return(d)
  local goals=F.home_goals(d)
  if #goals==0 then F.damage(d);return end
  storage.ct.path_budget=storage.ct.path_budget-1
- local reverse=game.train_manager.request_train_path{starts={{rail=candidate.rail,direction=1-candidate.direction}},goals=goals,steps_limit=8192}
+ local reverse=game.train_manager.request_train_path{starts={{rail=candidate.rail,direction=1-candidate.direction}},goals=goals,steps_limit=C.path_steps()}
  if not reverse.found_path then return end
- local first=game.train_manager.request_train_path{train=train(d),goals={candidate},return_path=true,steps_limit=8192}
+ local first=game.train_manager.request_train_path{train=train(d),goals={candidate},return_path=true,steps_limit=C.path_steps()}
  if not first.found_path or first.total_length<30 then return end
  d.return_attempts=(d.return_attempts or 0)+1;d.return_search=nil
  drive(d,candidate.rail,candidate.direction,"retreat")
@@ -116,7 +116,7 @@ function W.pause(d)
  local t=train(d)
  if t then t.manual_mode=true end
  F.release_claims(d)
- d.task=nil;d.resume_anchor=nil;d.sweep=nil;d.state="paused"
+ d.task=nil;d.resume_anchor=nil;d.state="paused"
 end
 local blocked_states={contact=true,obstacle=true,["no-path"]=true,placement=true}
 function W.block(d,state,message)
@@ -147,7 +147,9 @@ function W.start(d)
  if not F.valid(d) then F.damage(d);return end
  d.enabled=true;d.auto_controlled=false;d.retry_at=nil;d.message=nil;d.return_search=nil;d.return_attempts=nil;d.blocked_return=nil;d.frontier_checked=0;d.frontier_anchor=1
  d.state=F.at_home(d) and "loading" or "idle"
- d.frontier_obstructed=nil;d.sweep=nil;d.swept_revision=nil
+ d.frontier_obstructed=nil
+ -- A player who presses start wants everything tried again now.
+ for _,job in pairs(d.pending or {}) do job.retry=nil;job.fails=nil;job.no_path=nil end
  if not Categories.any(d) then d.state="no-categories" end
 end
 function W.set_category(d,name,enabled)
@@ -158,7 +160,7 @@ function W.set_category(d,name,enabled)
  if running then W.pause(d) else F.release_claims(d);d.task=nil;d.resume_anchor=nil end
  d.categories[name]=enabled
  d.missing=nil;d.refill_mode=nil;d.arrival=nil;d.destination=nil;d.accessory=nil
- d.path_retry=nil;d.next_dispatch=game.tick;d.discovery=nil;d.discovery_revision=nil;d.sweep=nil;d.swept_revision=nil
+ d.path_retry=nil;d.next_dispatch=game.tick;d.discovery=nil;d.discovery_revision=nil
  d.frontier_checked=0;d.frontier_anchor=1;d.frontier_revision=nil
  for id in pairs(d.pending) do
   local record=storage.ct.ghosts[id]
@@ -200,7 +202,7 @@ function W.visit(d,rail,discover_only)
    end
   end
  end
- if rail.type=="straight-rail" then
+ if rail.type=="straight-rail" or rail.type=="legacy-straight-rail" then
   local p=rail.position
   local slots
   if rail.direction==defines.direction.north or rail.direction==defines.direction.south then
@@ -214,18 +216,15 @@ function W.visit(d,rail,discover_only)
  end
 end
 local function discover_accessories(d)
- local filtered=false;local accessories=false
- for name in pairs(C.targets) do
-  if not Categories.allowed(d,name) then filtered=true
-  elseif C.accessory_types[name] then accessories=true end
- end
- if not (filtered and accessories) then return end
+ local wanted=false
+ for name in pairs(C.accessory_types) do if Categories.allowed(d,name) then wanted=true end end
+ if not wanted then return end
  -- Starts from the accessory ghosts the registry already knows, never from a
  -- walk of the whole network: the cost follows the number of planned signals
- -- and stops, not the size of the railway. A ghost whose rail cannot be
- -- reached is dropped later, when no path leads to it. Restarted only for new
- -- accessory ghosts, at most every ten seconds, plus a safety pass every five
- -- minutes for rails that robots built under existing ghosts.
+ -- and stops, not the size of the railway. The rails the train lays find their
+ -- own accessories at once; this pass is for those planned along older track.
+ -- Restarted only for new accessory ghosts, at most every ten seconds, plus a
+ -- safety pass every five minutes. Newest first, so what a player just planned is found right away.
  local revision=storage.ct.accessory_revision or 0
  local since=d.discovery_tick and game.tick-d.discovery_tick or 600
  if d.discovery and not d.discovery.ids then d.discovery=nil end
@@ -234,12 +233,11 @@ local function discover_accessories(d)
   for id,record in pairs(storage.ct.ghosts) do
    if not record.rail and record.owner==d.force_index and record.surface==d.surface_index and not d.pending[id] then ids[#ids+1]=id end
   end
-  table.sort(ids)
+  table.sort(ids,function(a,b) return a>b end)
   d.discovery={ids=ids,cursor=1,revision=revision,seen={}}
  end
  local scan=d.discovery
  if not scan then return end
- local force=game.forces[d.force_index]
  for _=1,4 do
   local id=scan.ids[scan.cursor]
   if not id then
@@ -253,7 +251,7 @@ local function discover_accessories(d)
    -- Signals sit beside a rail end and stops two tiles from their rail; six
    -- tiles also covers the centre of long curves.
    local p=ghost.position
-   for _,rail in pairs(ghost.surface.find_entities_filtered{area={{p.x-6,p.y-6},{p.x+6,p.y+6}},type=C.track_types,force=force}) do
+   for _,rail in pairs(ghost.surface.find_entities_filtered{area={{p.x-6,p.y-6},{p.x+6,p.y+6}},type=C.anchor_types,force=game.forces[d.force_index]}) do
     if not scan.seen[rail.unit_number] then scan.seen[rail.unit_number]=true;W.visit(d,rail,true) end
    end
   end
@@ -287,29 +285,15 @@ local function refuel_first(d,target)
  W.home(d,"refill")
  return true
 end
--- Spread over several worker ticks: one find per visited rail froze the game on large networks.
-local function sweep_visited(d)
- local sweep=d.sweep
- if not sweep then
-  local revision=storage.ct.accessory_revision or 0
-  local since=d.swept_tick and game.tick-d.swept_tick or 600
-  if since<600 or (d.swept_revision==revision and since<18000) then return false end
-  local rails={}
-  for _,rail in pairs(d.visited) do rails[#rails+1]=rail end
-  sweep={rails=rails,cursor=1,revision=revision};d.sweep=sweep
- end
- for _=1,16 do
-  local rail=sweep.rails[sweep.cursor]
-  if rail==nil then d.sweep=nil;d.swept_revision=sweep.revision;d.swept_tick=game.tick;return false end
-  sweep.rails[sweep.cursor]=false;sweep.cursor=sweep.cursor+1
-  if rail and rail.valid then W.visit(d,rail) end
- end
- return true
+local function forget_accessory_shortage(d)
+ local m=d.missing
+ if m and C.accessory_types[m.category or m.name] then d.missing=nil end
 end
 local function settle(d)
+ for _,job in pairs(d.pending) do if job.early then job.early=nil;job.retry=nil end end
  if next(d.pending) then d.state="accessories"
- elseif not F.at_home(d) then W.home(d,"home")
- else d.next_dispatch=game.tick+300 end
+ elseif not F.at_home(d) then forget_accessory_shortage(d);W.home(d,"home")
+ else forget_accessory_shortage(d);d.next_dispatch=game.tick+300 end
 end
 local function dispatch(d)
  if not Categories.allowed(d,"rail") then return false end
@@ -358,7 +342,7 @@ local function dispatch(d)
   return nil
  end
  storage.ct.path_budget=storage.ct.path_budget-1
- local result=game.train_manager.request_train_path{train=train(d),goals=goals,return_path=false,steps_limit=8192}
+ local result=game.train_manager.request_train_path{train=train(d),goals=goals,return_path=false,steps_limit=C.path_steps()}
  if not result.found_path then
   if complete then d.path_retry=game.tick+300;return false end
   return nil
@@ -373,7 +357,7 @@ local function dispatch(d)
  return drive(d,d.anchor,d.direction,"build")
 end
 local function native_exit(d,full)
- return game.train_manager.request_train_path{train=train(d),goals=F.home_goals(d),return_path=full,steps_limit=16384}
+ return game.train_manager.request_train_path{train=train(d),goals=F.home_goals(d),return_path=full,steps_limit=C.path_steps()}
 end
 local function signal_safe(d,job)
  if not job.permit then return true end
@@ -408,19 +392,58 @@ local function signal_safe(d,job)
    for _,direction in ipairs(directions) do starts[#starts+1]={rail=goal.rail,direction=direction} end
   end
   if #starts==0 then return false end
-  local approach=game.train_manager.request_train_path{starts=starts,goals={{rail=d.anchor,direction=d.direction}},return_path=true,steps_limit=16384}
+  local approach=game.train_manager.request_train_path{starts=starts,goals={{rail=d.anchor,direction=d.direction}},return_path=true,steps_limit=C.path_steps()}
   if not allows(approach) then return false end
  end
  return true
 end
 local finish_accessory
+-- The item that would place this ghost, when the inventory holds it.
+local function material(record,inventory,cache)
+ if not inventory then return nil end
+ if not cache then return I.cost(record.entity,inventory) end
+ local key=record.entity.ghost_name..":"..record.entity.quality.name
+ if cache[key]==nil then cache[key]=I.cost(record.entity,inventory) or false end
+ return cache[key] or nil
+end
+-- Three failures in a row put an accessory aside for ten minutes. It stays
+-- reserved for the train, which does the rest of its work meanwhile.
+local ATTEMPTS,SET_ASIDE=3,36000
+local function attempt_failed(job)
+ job.fails=(job.fails or 0)+1
+ job.retry=game.tick+(job.fails>=ATTEMPTS and SET_ASIDE or 1800)
+end
+local function postponed(job)
+ if not job.retry or game.tick>=job.retry then return false end
+ -- New track may open the missing route: do not sleep through it.
+ if job.no_path and job.no_path~=(storage.ct.rail_revision or 0) and game.tick>=(job.no_path_tick or 0)+300 then return false end
+ return true
+end
+-- Standing on the rail an accessory belongs to is contact enough: a signal sits
+-- at the rail joint, right on the edge of the lateral reach of the locomotive.
+local function on_rail(d,rail)
+ local t=train(d)
+ if t.speed~=0 then return false end
+ if d.arrival=="accessory" and d.destination==rail then return true end
+ for _,under in ipairs(t.get_rails()) do if under==rail then return true end end
+ return false
+end
+-- Returns true when a job started, nil to wait on the spot, false when nothing
+-- can be done now, or "refill" when the depot stock holds the missing item.
 local function accessory(d)
+ local cargo,stock=I.cargo(d),I.stock(d)
+ local lacking,available
+ local aboard,stored={},{}
  local candidates={}
  local earliest
  for id,job in pairs(d.pending) do
   local record=storage.ct.ghosts[id]
   if not (record and record.entity.valid and job.rail.valid and Categories.allowed(d,record.entity.ghost_name)) then d.pending[id]=nil
-  elseif job.retry and game.tick<job.retry then earliest=math.min(earliest or job.retry,job.retry)
+  elseif postponed(job) then earliest=math.min(earliest or job.retry,job.retry)
+  elseif not material(record,cargo,aboard) then
+   -- Never drive to an accessory with nothing to place there.
+   local cost=material(record,stock,stored)
+   if not available and (cost or not lacking) then lacking=record;available=cost end
   elseif not storage.ct.claims[id] or storage.ct.claims[id]==d.id or not storage.ct.depots[storage.ct.claims[id]] then
    local position=record.entity.position
    candidates[#candidates+1]={id=id,job=job,distance=math.min(G.distance(position,d.head.position),G.distance(position,d.rear.position)),contact=G.side_contact(d.head,position) or G.side_contact(d.rear,position)}
@@ -431,6 +454,13 @@ local function accessory(d)
   if a.distance~=b.distance then return a.distance<b.distance end
   return a.id<b.id
  end)
+ if #candidates==0 and lacking then
+  local option=available or lacking.entity.ghost_prototype.items_to_place_this[1]
+  d.missing={name=option.name,category=Categories.key(lacking.entity.ghost_name),quality=lacking.entity.quality.name,count=option.count}
+  if available then return "refill" end
+  return false
+ end
+ forget_accessory_shortage(d)
  if #candidates==0 then
   if earliest then d.accessory_wait=earliest;return nil end
   return false
@@ -451,9 +481,12 @@ local function accessory(d)
   end
  end
  storage.ct.path_budget=storage.ct.path_budget-1
- local path=game.train_manager.request_train_path{train=train(d),goals=goals,shortest_path=true,steps_limit=8192}
+ local path=game.train_manager.request_train_path{train=train(d),goals=goals,shortest_path=true,steps_limit=C.path_steps()}
  if not path.found_path then
-  for i=1,math.min(8,#candidates) do candidates[i].job.retry=game.tick+300 end
+  for i=1,math.min(8,#candidates) do
+   local job=candidates[i].job
+   attempt_failed(job);job.no_path=storage.ct.rail_revision or 0;job.no_path_tick=game.tick
+  end
   return nil
  end
  local chosen=choices[path.goal_index]
@@ -507,7 +540,7 @@ local function build(d)
  end
  if not Obstacles.can_place(d,option.record.entity) then W.obstructed(d);return end
  local ending=d.anchor.get_rail_end(d.direction)
- local contact=G.rail_contact(d.head,ending.location.position) or G.rail_contact(d.rear,ending.location.position)
+ local contact=G.train_contact(d.head,d.rear,d.anchor,d.direction,ending.location.position)
  if not contact then
   W.block(d,"contact","rail");return
  end
@@ -547,11 +580,16 @@ finish_accessory=function(d,moving)
  end
  local id=d.accessory;local record=storage.ct.ghosts[id];local job=d.pending[id]
  if not (record and record.entity.valid and job and job.rail.valid and Categories.allowed(d,record.entity.ghost_name)) then d.pending[id]=nil;storage.ct.claims[id]=nil;d.state="accessories";return end
- if not (G.side_contact(d.head,record.entity.position) or G.side_contact(d.rear,record.entity.position)) then
-  job.retry=game.tick+1800;storage.ct.claims[id]=nil;d.state="accessories";d.message="accessory-contact";return
+ if not (G.side_contact(d.head,record.entity.position) or G.side_contact(d.rear,record.entity.position) or on_rail(d,job.rail)) then
+  attempt_failed(job);storage.ct.claims[id]=nil;d.state="accessories";d.message="accessory-contact";return
  end
  if not signal_safe(d,job) then
-  job.retry=game.tick+1800;storage.ct.claims[id]=nil;d.state="accessories";d.message="return";return
+  -- While rails are being laid, an unpaired signal is only early, not failing:
+  -- settle releases it as soon as the last rail is down.
+  if not moving then attempt_failed(job)
+  elseif d.arrival=="build" then job.retry=game.tick+1800;job.early=true
+  else job.retry=game.tick+300 end
+  storage.ct.claims[id]=nil;d.state="accessories";d.message="return";return
  end
  -- Signals and stops planned over water or a tree are cleared like rails, one
  -- step per call; the accessory is retried on the next one.
@@ -560,14 +598,14 @@ finish_accessory=function(d,moving)
   if done then d.cleared=(d.cleared or 0)+1;return end
   if why=="materials" or why=="full" then
    if moving then job.retry=game.tick+300 else d.refill_mode="accessories";W.home(d,"refill") end
-  else job.retry=game.tick+1800;d.state="accessories" end
+  else attempt_failed(job);d.state="accessories" end
   return
  end
  local real,reason=I.revive(d,record.entity)
  if not real then
   if reason=="materials" then
    if moving then job.retry=game.tick+300 else d.refill_mode="accessories";W.home(d,"refill") end
-  else job.retry=game.tick+1800;d.state="accessories" end
+  else attempt_failed(job);d.state="accessories" end
   return
  end
  if real.type=="train-stop" then
@@ -585,9 +623,10 @@ local function pass_accessory(d)
  local chosen
  for id,job in pairs(d.pending) do
   local record=storage.ct.ghosts[id]
-  if record and record.entity.valid and Categories.allowed(d,record.entity.ghost_name) and job.rail.valid and (not job.retry or game.tick>=job.retry) and
+  if record and record.entity.valid and Categories.allowed(d,record.entity.ghost_name) and job.rail.valid and not postponed(job) and
    (not storage.ct.claims[id] or storage.ct.claims[id]==d.id) and
-   (G.side_contact(d.head,record.entity.position) or G.side_contact(d.rear,record.entity.position)) and (not chosen or id<chosen) then chosen=id end
+   (G.side_contact(d.head,record.entity.position) or G.side_contact(d.rear,record.entity.position)) and (not chosen or id<chosen) and
+   material(record,I.cargo(d)) then chosen=id end
  end
  if not chosen then return end
  local state,accessory=d.state,d.accessory
@@ -639,7 +678,10 @@ function W.tick(d)
   if not d.retry_at then W.block(d,d.state,d.message) end
   if game.tick>=d.retry_at then
    d.retry_at=nil;d.task=nil;d.path_retry=nil;d.next_dispatch=game.tick
-   if d.blocked_return then
+   -- Only heading home for lack of work: look for work again first. Track that
+   -- was extended meanwhile may be the way out of an unfinished branch.
+   if d.blocked_return=="home" then d.blocked_return=nil;d.state="idle"
+   elseif d.blocked_return then
     local reason=d.blocked_return;d.blocked_return=nil;W.home(d,reason)
    else d.state="idle" end
   end
@@ -674,25 +716,31 @@ function W.tick(d)
  elseif d.state=="accessories" then
   local rails=dispatch(d)
   if rails==nil or rails then return end
-  if accessory(d)==false then W.home(d,"home");d.next_dispatch=game.tick+300 end
- elseif d.state=="idle" then
-  if d.sweep then
-   if not sweep_visited(d) then settle(d) end
-   return
+  local result=accessory(d)
+  if result=="refill" then
+   d.refill_mode="accessories"
+   if F.at_home(d) then d.state="loading" else W.home(d,"refill") end
+  elseif result==false or (result==nil and d.accessory_wait and d.accessory_wait-game.tick>600) then
+   -- Nothing to do before a while: wait at the depot, not on the main line.
+   if F.at_home(d) then d.state="idle" else W.home(d,"home") end
+   d.next_dispatch=game.tick+300
   end
+ elseif d.state=="idle" then
   if game.tick<(d.next_dispatch or 0) or game.tick<(d.path_retry or 0) then return end
   local dispatched=dispatch(d)
   if dispatched==nil then return end
   if not dispatched then
-   if storage.ct.dirty[storage.ct.dirty_head] then d.next_dispatch=game.tick+60;return end
-   if not sweep_visited(d) then settle(d) end
+   -- Accessories already known start at once; only going home waits for the
+   -- registry to finish looking for rails to extend.
+   if not next(d.pending) and storage.ct.dirty[storage.ct.dirty_head] then d.next_dispatch=game.tick+60;return end
+   settle(d)
   end
  end
 end
 -- Diagnostic timings of the internal steps, see scripts/profile.lua.
 local P=require("scripts.profile")
 drive=P.wrap("drive",drive);discover_accessories=P.wrap("discover_accessories",discover_accessories)
-next_ghost=P.wrap("next_ghost",next_ghost);sweep_visited=P.wrap("sweep_visited",sweep_visited)
+next_ghost=P.wrap("next_ghost",next_ghost)
 dispatch=P.wrap("dispatch",dispatch);native_exit=P.wrap("native_exit",native_exit)
 signal_safe=P.wrap("signal_safe",signal_safe);accessory=P.wrap("accessory",accessory)
 build=P.wrap("build",build);finish_accessory=P.wrap("finish_accessory",finish_accessory)

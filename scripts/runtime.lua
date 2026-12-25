@@ -26,6 +26,22 @@ function Runtime.initialize()
   end
   if depot.entity and depot.entity.valid and depot.bot_enabled then R.technical(depot.force_index) end
   Names.migrate(depot)
+  -- Rails removed before 0.7.1 were never forgotten.
+  for id,rail in pairs(depot.visited) do if not rail.valid then depot.visited[id]=nil end end
+  depot.sweep=nil;depot.swept_revision=nil;depot.swept_tick=nil
+ end
+ -- Rail ghosts that only extend legacy track were ignored before 0.7.1.
+ local legacy=false
+ if #C.legacy_types>0 then
+  for _,surface in pairs(game.surfaces) do
+   if surface.count_entities_filtered{type=C.legacy_types,limit=1}>0 then legacy=true end
+  end
+ end
+ if legacy then
+  local ids={}
+  for id,record in pairs(storage.ct.ghosts) do if record.rail and not storage.ct.frontiers[id] then ids[#ids+1]=id end end
+  table.sort(ids)
+  for _,id in ipairs(ids) do storage.ct.dirty[#storage.ct.dirty+1]=id end
  end
 end
 function Runtime.on_built(event)
@@ -60,7 +76,13 @@ function Runtime.on_built(event)
   if player then Names.request(depot,player) end
   return depot
  elseif entity.type=="entity-ghost" then return R.register(entity)
- elseif C.rail_types[entity.name] then R.from_rail(entity) end
+ elseif C.rail_types[entity.name] or C.legacy_rails[entity.name] then
+  R.from_rail(entity)
+  -- Track laid by a player or by robots under planned signals and stops.
+  for _,d in pairs(storage.ct.depots) do
+   if d.enabled and d.surface_index==entity.surface.index and d.force_index==entity.force.index then W.visit(d,entity,true) end
+  end
+ end
 end
 function Runtime.on_removed(event)
  local entity=event.entity
@@ -77,6 +99,7 @@ function Runtime.on_removed(event)
    if depot and not depot.pending_removal then F.damage(depot) end
   end
   if storage.ct.ghosts[id] then R.unregister(id) end
+  if id then for _,d in pairs(storage.ct.depots) do d.visited[id]=nil end end
  end
 end
 function Runtime.tick()
@@ -103,7 +126,9 @@ function Runtime.motion()
  local follow=game.tick%30==0
  for _,depot in pairs(storage.ct.depots) do
   W.motion(depot);Tools.update(depot)
-  if follow then Vision.update(depot) end
+  if follow then
+   if settings.global["ct-train-radar"].value then Vision.update(depot) else Vision.clear(depot) end
+  end
  end
 end
 function Runtime.gui_opened(event)

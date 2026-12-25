@@ -234,7 +234,7 @@ script.on_init(function()
  I.stock(source).insert{name="iron-plate",count=47}
  I.cargo(source).insert{name="rail",count=13}
  source.head.get_fuel_inventory().insert{name="coal",count=7}
- source.built=123;source.visited={fixture=true};source.pending={fixture=true}
+ source.built=123;source.visited={fixture={valid=true}};source.pending={fixture=true}
  local inventory=game.create_inventory(2);inventory[1].set_stack{name="blueprint"}
  local stack=inventory[1]
  local mapping=stack.create_blueprint{surface=source.entity.surface,force="player",area={{-20,-20},{20,20}}}
