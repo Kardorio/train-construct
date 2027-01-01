@@ -2,7 +2,9 @@ local C=require("scripts.constants")
 local Categories=require("scripts.categories")
 local I=require("scripts.inventory")
 local Obstacles={}
-local clear_types={"tree","simple-entity","cliff"}
+-- item-entity: items lying on the ground (spilled by a full inventory) block a
+-- rail ghost for the game's placement check.
+local clear_types={"tree","simple-entity","cliff","item-entity"}
 function Obstacles.placeable(depot,ghost)
  return ghost.surface.can_place_entity{name=ghost.ghost_name,position=ghost.position,direction=ghost.direction,
   force=game.forces[depot.force_index],build_check_type=defines.build_check_type.ghost_revive}
@@ -38,7 +40,7 @@ local function enclosing(box)
  return cx-w,cy-h,cx+w,cy+h
 end
 local function clearable(depot,entity)
- if entity.type=="tree" then return true end
+ if entity.type=="tree" or entity.type=="item-entity" then return true end
  if entity.type=="simple-entity" then return entity.prototype.count_as_rock_for_filtered_deconstruction==true end
  if entity.type=="cliff" then
   return entity.prototype.cliff_explosive_prototype~=nil and Categories.allowed(depot,C.explosive) and Categories.unlocked(depot.force_index,C.explosive)
