@@ -47,7 +47,11 @@ module.flags={"placeable-player","player-creation"}
 data:extend{{type="collision-layer",name="ct-depot-footprint"}}
 module.collision_box={{-2.9,-14.9},{2.9,14.9}}
 module.collision_mask={layers={["ct-depot-footprint"]=true}}
-module.selection_box={{-3,-16},{9,16}}
+-- Selection inside the drawn building in all four directions (the art is not
+-- symmetric around the module, so a box fitted to north spilled 1-1.5 tiles past
+-- the building in the other directions). Outside it, a chest or inserter beside
+-- the depot is selected and mined instead of the depot.
+module.selection_box={{-2.6,-15},{7.3,15}}
 module.selection_priority=10
 module.tile_width=12;module.tile_height=32;module.build_grid_size=2
 module.direction_count=4;module.inventory_size=nil;module.inventory_type=nil
