@@ -28,9 +28,9 @@ Before building a blocked rail, ramp or support, the train clears its footprint 
 
 - it **places the planned landfill** under the track (the game plans it automatically when a blueprint crosses water);
 - it **destroys cliffs** with cliff explosives carried aboard;
-- it **cuts down trees and rocks**. Wood, stone and other products (such as Pyanodon moss) go to the wagon and are unloaded into the workshop back home. Nothing is voided: when the wagon is full, the train goes back to empty it.
+- it **cuts down trees and rocks**, and removes fish, items on the ground and plants marked for deconstruction. Wood, stone and other products (such as Pyanodon moss) go to the wagon and are unloaded into the workshop back home. Nothing is voided: when the wagon is full, the train goes back to empty it.
 
-None of this is reserved: your robots can still do the same work, on the track or anywhere else. Buildings and vehicles remain obstacles: construction waits until they are removed, then the train resumes. Another buildable branch can be handled in the meantime.
+None of this is reserved: your robots can still do the same work, on the track or anywhere else. Buildings and vehicles remain obstacles: the blocked rail is set aside while the train builds elsewhere, and retried after 30 seconds twice, then every ten minutes. **Start** retries at once.
 
 ## Robots aboard the wagon
 
@@ -100,3 +100,7 @@ Before uninstalling, disable robot reservation or recover the workshop, then let
 Supports vanilla ground and elevated rails, ramps and supports, ordinary and chain signals, train stops, landfill, cliffs, trees and rocks, item qualities and dedicated Pyanodon recipe/research integration. The train uses native pathfinding and railway signals. Planned track must connect to an accessible real railway; isolated ghosts are not reachable jobs.
 
 Before each elevated rail, the train builds the planned supports around it; rails, ramps and supports come before signals and stops. Only the track footprint is cleared; other terrain work and construction of other buildings are outside the current scope. Traffic with production trains still needs a suitable railway layout and signalling. Very large existing plans can take time to reserve for the train.
+
+## Thanks
+
+Thanks to **Rammster**, author of the LTN and Pyanodon fork, who contributed many of the fixes of version 0.7.2.

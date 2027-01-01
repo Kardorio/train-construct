@@ -377,7 +377,7 @@ local function dispatch(d)
    (not storage.ct.claims[id] or storage.ct.claims[id]==d.id)
   if eligible and not Categories.allowed(d,record.entity.ghost_name) then eligible=false end
   if eligible and skipped(d,id) then eligible=false end
-  if eligible and not Obstacles.can_place(d,record.entity) then 
+  if eligible and not Obstacles.can_place(d,record.entity) then
    -- Saves from older versions hold true here.
    if type(d.frontier_obstructed)~="table" then d.frontier_obstructed={} end
    d.frontier_obstructed[#d.frontier_obstructed+1]=id;eligible=false

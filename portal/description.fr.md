@@ -28,9 +28,9 @@ Avant de poser un rail, une rampe ou un pilier bloqué, le train dégage lui-mê
 
 - il **pose le remblai** prévu sous la voie (le jeu le planifie automatiquement quand un plan passe sur l'eau) ;
 - il **détruit les falaises** avec des explosifs pour falaises embarqués ;
-- il **abat les arbres et rochers**. Le bois, la pierre et les autres produits (comme la mousse Pyanodon) vont dans le wagon, puis sont déchargés dans l'atelier au retour. Rien n'est détruit : si le wagon est plein, le train rentre le vider.
+- il **abat les arbres et rochers**, et retire les poissons, les objets au sol et les plantes marquées pour démolition. Le bois, la pierre et les autres produits (comme la mousse Pyanodon) vont dans le wagon, puis sont déchargés dans l'atelier au retour. Rien n'est détruit : si le wagon est plein, le train rentre le vider.
 
-Rien de tout cela n'est réservé : vos robots peuvent toujours faire ce travail, sur le tracé comme ailleurs. Les bâtiments et véhicules restent des obstacles : le chantier attend leur dégagement et le train reprend ensuite. Une autre branche constructible peut être traitée entre-temps.
+Rien de tout cela n'est réservé : vos robots peuvent toujours faire ce travail, sur le tracé comme ailleurs. Les bâtiments et véhicules restent des obstacles : le rail bloqué est mis de côté pendant que le train construit ailleurs, puis réessayé après 30 secondes, deux fois, et ensuite toutes les dix minutes. **Démarrer** relance tout de suite.
 
 ## Des robots à bord du wagon
 
@@ -100,3 +100,7 @@ Avant de désinstaller, désactivez la réservation des robots ou récupérez l'
 Prise en charge des rails vanilla au sol et surélevés, rampes et piliers, signaux ordinaires et chaînés, arrêts, remblai, falaises, arbres et rochers, qualités, ainsi que d'une adaptation dédiée des recettes et recherches Pyanodon. Le train utilise la recherche de chemin et la signalisation natives. Le plan doit être raccordé à une voie réelle accessible ; des fantômes isolés ne sont pas un chantier atteignable.
 
 Avant chaque rail surélevé, le train pose les piliers prévus autour de lui ; rails, rampes et piliers passent avant les signaux et arrêts. Seule l'emprise de la voie est dégagée ; les autres travaux de terrain et la construction d'autres bâtiments sont hors périmètre actuel. La cohabitation avec les trains de production demande toujours un réseau et une signalisation adaptés. La réservation d'un très grand plan déjà posé peut prendre du temps.
+
+## Remerciements
+
+Merci à **Rammster**, auteur du fork LTN et Pyanodon, qui a apporté une grande partie des correctifs de la version 0.7.2.

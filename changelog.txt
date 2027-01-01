@@ -1,4 +1,24 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.2
+Date: 2027-01-01
+  Changes:
+    - The train builds the unfinished track nearest to it first, instead of crossing the map between
+      distant sites.
+    - A rail blocked by something the train cannot remove is set aside for 30 seconds twice, then for
+      ten minutes, while the train builds elsewhere. Start retries at once.
+    - To find its way home, the train looks for a place to reverse up to 512 tiles away, elevated
+      track included.
+  Bugfixes:
+    - Fix items lying on the ground blocking planned rails: the train picks them up.
+    - Fix products of cleared trees and rocks spilled on the track when the wagon was full.
+    - Fix fish, swimming seaweed and plants marked for deconstruction blocking the track.
+    - Fix a correct signal at a switch refused by the train, which then stood blocked.
+    - Fix new work waiting for minutes behind rails already built.
+    - Fix an entity replaced by its mod while being built counted as a failure and refunded.
+    - Fix the depot being selected, and mined, instead of a chest or inserter beside it.
+  Info:
+    - Thanks to Rammster, who contributed the changes of this version.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.1
 Date: 2026-12-23
   Changes:
