@@ -64,9 +64,12 @@ function W.home(d,reason)
   local head=d.head.position
   local force=game.forces[d.force_index]
   local rails
-  for _,radius in ipairs{96,256} do
+  -- Elevated straight rails are places to reverse too.
+  local types={"elevated-straight-rail"}
+  for _,t in ipairs(C.straight_types) do types[#types+1]=t end
+  for _,radius in ipairs{512} do
    rails={}
-   for _,rail in pairs(d.head.surface.find_entities_filtered{position=head,radius=radius,type=C.straight_types,force=force}) do
+   for _,rail in pairs(d.head.surface.find_entities_filtered{position=head,radius=radius,type=types,force=force}) do
     local number=rail.unit_number
     if d.visited[number] then
      local p=rail.position
@@ -79,9 +82,20 @@ function W.home(d,reason)
    if a.distance~=b.distance then return a.distance<b.distance end
    return a.number<b.number
   end)
-  local candidates={}
-  for i=1,math.min(24,#rails) do
-   for _,direction in ipairs(directions) do candidates[#candidates+1]={rail=rails[i].rail,direction=direction} end
+  -- One rail per segment: all rails between two switches or signals give the
+  -- same answer, and the 24 nearest rails were often all on the one stretch
+  -- the train stands on, where no reversal leads home.
+  local candidates,seen,taken={},{},0
+  for i=1,#rails do
+   local rail=rails[i].rail
+   local a=rail.get_rail_segment_end(defines.rail_direction.front).unit_number
+   local b=rail.get_rail_segment_end(defines.rail_direction.back).unit_number
+   local key=math.min(a,b)..":"..math.max(a,b)
+   if not seen[key] then
+    seen[key]=true;taken=taken+1
+    for _,direction in ipairs(directions) do candidates[#candidates+1]={rail=rail,direction=direction} end
+    if taken>=48 then break end
+   end
   end
   d.return_search={candidates=candidates,cursor=1};d.state="return-search"
   train(d).manual_mode=true;d.auto_controlled=false
