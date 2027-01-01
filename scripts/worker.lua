@@ -7,7 +7,7 @@ local Categories=require("scripts.categories")
 local Tools=require("scripts.train-tools")
 local Obstacles=require("scripts.obstacles")
 local W={}
-local next_ghost,robot_stop
+local next_ghost,robot_stop,has_removals
 local directions={defines.rail_direction.front,defines.rail_direction.back}
 local connections={defines.rail_connection_direction.straight,defines.rail_connection_direction.left,defines.rail_connection_direction.right}
 local function train(d) return d.head and d.head.valid and d.head.train end
@@ -192,7 +192,7 @@ function W.set_category(d,name,enabled)
  local running=d.enabled
  if running then W.pause(d) else F.release_claims(d);d.task=nil;d.resume_anchor=nil end
  d.categories[name]=enabled
- d.missing=nil;d.refill_mode=nil;d.arrival=nil;d.destination=nil;d.accessory=nil
+ d.missing=nil;d.refill_mode=nil;d.arrival=nil;d.destination=nil;d.accessory=nil;d.removal=nil
  d.path_retry=nil;d.next_dispatch=game.tick;d.discovery=nil;d.discovery_revision=nil
  d.frontier_checked=0;d.frontier_anchor=1;d.frontier_revision=nil
  for id in pairs(d.pending) do
@@ -324,7 +324,7 @@ local function forget_accessory_shortage(d)
 end
 local function settle(d)
  for _,job in pairs(d.pending) do if job.early then job.early=nil;job.retry=nil end end
- if next(d.pending) then d.state="accessories"
+ if next(d.pending) or has_removals(d) then d.state="accessories"
  elseif not F.at_home(d) then forget_accessory_shortage(d);W.home(d,"home")
  else forget_accessory_shortage(d);d.next_dispatch=game.tick+300 end
 end
@@ -497,6 +497,70 @@ local function on_rail(d,rail)
  for _,under in ipairs(t.get_rails()) do if under==rail then return true end end
  return false
 end
+-- Signals marked for deconstruction on the train's force and surface. The train
+-- mines them into the wagon like obstacles; robots may still take them first.
+-- The game detaches a signal from its rail as soon as it is marked, so
+-- get_connected_rails gives nothing: the rail is found by the place of the signal.
+local signal_fields={"out_signal_location","in_signal_location","alternative_out_signal_location","alternative_in_signal_location"}
+local function removal_rail(rec)
+ if rec.rail and rec.rail.valid then return rec.rail end
+ rec.rail=nil
+ if rec.rail_check and game.tick<rec.rail_check then return end
+ rec.rail_check=game.tick+600
+ local e=rec.entity
+ local p,layer=e.position,e.rail_layer
+ local best,distance
+ for _,rail in pairs(e.surface.find_entities_filtered{position=p,radius=6,type=C.track_types,force=e.force}) do
+  for _,direction in ipairs(directions) do
+   local ending=rail.get_rail_end(direction)
+   for _,field in ipairs(signal_fields) do
+    local place=ending[field]
+    if place and place.rail_layer==layer then
+     local value=G.distance(place.position,p)
+     if value<0.35 and (not distance or value<distance or (value==distance and rail.unit_number<best.unit_number)) then best,distance=rail,value end
+    end
+   end
+  end
+ end
+ rec.rail=best
+ return best
+end
+local function removals(d)
+ local out={}
+ local list=storage.ct.removals
+ if not list then return out end
+ for id,rec in pairs(list) do
+  local e=rec.entity
+  if not (e and e.valid and e.to_be_deconstructed()) then list[id]=nil
+  elseif e.force.index==d.force_index and e.surface.index==d.surface_index and Categories.allowed(d,e.name) and
+   not (rec.retry and game.tick<rec.retry) then
+   local rail=removal_rail(rec)
+   if rail and rail.valid then out[#out+1]={id=id,rec=rec,entity=e,rail=rail} end
+  end
+ end
+ return out
+end
+has_removals=function(d) return #removals(d)>0 end
+-- Three failures in a row put a signal aside for ten minutes, like an accessory.
+local function removal_failed(rec)
+ rec.fails=(rec.fails or 0)+1
+ rec.retry=game.tick+aside(rec.fails)
+end
+-- Returns true when the signal is gone, false to retry later.
+local function remove_now(d,id)
+ local list=storage.ct.removals
+ local rec=list and list[id]
+ if not rec then return true end
+ local e=rec.entity
+ if not (e and e.valid and e.to_be_deconstructed()) then list[id]=nil;return true end
+ local cargo=I.cargo(d)
+ if not cargo then rec.retry=game.tick+300;return false end
+ if e.mine{inventory=cargo,force=false,raise_destroyed=true} then
+  list[id]=nil;d.removed=(d.removed or 0)+1;return true
+ end
+ -- Wagon full: try again after the next visit home.
+ rec.retry=game.tick+1800;return false
+end
 -- Returns true when a job started, nil to wait on the spot, false when nothing
 -- can be done now, or "refill" when the depot stock holds the missing item.
 local function accessory(d)
@@ -518,9 +582,14 @@ local function accessory(d)
    candidates[#candidates+1]={id=id,job=job,distance=math.min(G.distance(position,d.head.position),G.distance(position,d.rear.position)),contact=G.side_contact(d.head,position) or G.side_contact(d.rear,position)}
   end
  end
+ for _,r in ipairs(removals(d)) do
+  local position=r.entity.position
+  candidates[#candidates+1]={id=r.id,removal=true,job={rail=r.rail},distance=math.min(G.distance(position,d.head.position),G.distance(position,d.rear.position)),contact=G.side_contact(d.head,position) or G.side_contact(d.rear,position)}
+ end
  table.sort(candidates,function(a,b)
   if a.contact~=b.contact then return a.contact end
   if a.distance~=b.distance then return a.distance<b.distance end
+  if a.removal~=b.removal then return not a.removal end
   return a.id<b.id
  end)
  if #candidates==0 and lacking then
@@ -536,7 +605,10 @@ local function accessory(d)
  end
  d.accessory_wait=nil
  local first=candidates[1]
- if first.contact and train(d).speed==0 and claim(d,first.id) then
+ if first.removal and first.contact and train(d).speed==0 then
+  remove_now(d,first.id);return true
+ end
+ if first.contact and not first.removal and train(d).speed==0 and claim(d,first.id) then
   d.accessory=first.id;d.state="accessory";finish_accessory(d)
   return true
  end
@@ -553,13 +625,24 @@ local function accessory(d)
  local path=game.train_manager.request_train_path{train=train(d),goals=goals,shortest_path=true,steps_limit=C.path_steps()}
  if not path.found_path then
   for i=1,math.min(8,#candidates) do
-   local job=candidates[i].job
-   attempt_failed(job);job.no_path=storage.ct.rail_revision or 0;job.no_path_tick=game.tick
+   local c=candidates[i]
+   if c.removal then
+    local rec=storage.ct.removals[c.id]
+    if rec then removal_failed(rec) end
+   else
+    local job=c.job
+    attempt_failed(job);job.no_path=storage.ct.rail_revision or 0;job.no_path_tick=game.tick
+   end
   end
   return nil
  end
  local chosen=choices[path.goal_index]
  if refuel_first(d,chosen.job.rail.position) then return nil end
+ if chosen.removal then
+  d.removal=chosen.id
+  local goal=goals[path.goal_index]
+  return drive(d,goal.rail,goal.direction,"removal")
+ end
  if not claim(d,chosen.id) then return nil end
  d.accessory=chosen.id
  local goal=goals[path.goal_index]
@@ -699,6 +782,26 @@ finish_accessory=function(d,moving)
  local exit=native_exit(d,false)
  if not exit.found_path then W.block(d,"no-path","return") end
 end
+local function finish_removal(d)
+ local id=d.removal;d.removal=nil;d.state="accessories"
+ local rec=id and storage.ct.removals and storage.ct.removals[id]
+ if not (rec and rec.entity and rec.entity.valid) then return end
+ local p=rec.entity.position
+ local rail=removal_rail(rec)
+ local on=false
+ if rail and rail.valid and train(d).speed==0 then
+  for _,under in ipairs(train(d).get_rails()) do if under==rail then on=true;break end end
+ end
+ if not (on or G.side_contact(d.head,p) or G.side_contact(d.rear,p)) then removal_failed(rec);return end
+ remove_now(d,id)
+end
+-- Marked signals beside the moving train are removed on the way.
+local function pass_removals(d)
+ for _,r in ipairs(removals(d)) do
+  local p=r.entity.position
+  if G.side_contact(d.head,p) or G.side_contact(d.rear,p) then remove_now(d,r.id);return end
+ end
+end
 local function pass_accessory(d)
  local chosen
  for id,job in pairs(d.pending) do
@@ -750,9 +853,10 @@ function W.tick(d)
  discover_accessories(d)
  if d.auto_controlled==nil then d.auto_controlled=d.state=="travelling" or d.state=="build" or d.state=="accessory" or d.state=="accessories" end
  if d.auto_controlled and t.manual_mode then W.pause(d);return end
- if d.auto_controlled and t.speed~=0 and (d.state=="build" or (d.state=="travelling" and (d.arrival=="build" or d.arrival=="accessory"))) then
+ if d.auto_controlled and t.speed~=0 and (d.state=="build" or (d.state=="travelling" and (d.arrival=="build" or d.arrival=="accessory" or d.arrival=="removal"))) then
   pass_accessory(d)
   if d.state~="travelling" and d.state~="build" then return end
+  pass_removals(d)
  end
  if blocked_states[d.state] then
   if not d.retry_at then W.block(d,d.state,d.message) end
@@ -775,6 +879,7 @@ function W.tick(d)
   if t.state~=defines.train_state.wait_station then return end
   if d.arrival=="build" then d.state="build"
   elseif d.arrival=="accessory" then d.state="accessory"
+  elseif d.arrival=="removal" then finish_removal(d)
   elseif d.arrival=="retreat" then W.home(d,d.return_reason)
   elseif d.arrival=="refill" then
    if not F.at_home(d) then W.block(d,"placement","home");return end
@@ -812,7 +917,7 @@ function W.tick(d)
   if not dispatched then
    -- Accessories already known start at once; only going home waits for the
    -- registry to finish looking for rails to extend.
-   if not next(d.pending) and storage.ct.dirty[storage.ct.dirty_head] then d.next_dispatch=game.tick+60;return end
+   if not next(d.pending) and not has_removals(d) and storage.ct.dirty[storage.ct.dirty_head] then d.next_dispatch=game.tick+60;return end
    settle(d)
   end
  end
