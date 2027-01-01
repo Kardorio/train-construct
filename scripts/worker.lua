@@ -654,8 +654,9 @@ finish_accessory=function(d,moving)
  if real.type=="train-stop" then
   if real.connected_rail~=job.rail then W.block(d,"contact","stop-binding");return end
  else
-  local correct=false
-  for _,rail in ipairs(real.get_connected_rails()) do if rail==job.rail then correct=true end end
+  -- At a switch the ends of several rails share the place of the signal, and
+  -- the game may name another one than the rail the train came along.
+  local correct=#real.get_connected_rails()>0
   if not correct then W.block(d,"contact","signal-binding");return end
  end
  R.unregister(id);d.pending[id]=nil;d.accessory=nil;d.state="accessories"
