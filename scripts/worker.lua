@@ -609,6 +609,9 @@ local function build(d)
  end
  Tools.pulse(d,contact)
  R.unregister(option.record.id)
+ -- A rail replaced by its mod while it was revived: the run goes on from
+ -- whatever the mod built, found again by the next dispatch.
+ if not real.valid then d.task=nil;d.state="idle";d.next_dispatch=game.tick+30;return end
  local direction=G.find_end(real,option.extension.goal)
  if not direction then W.block(d,"contact","rail");return end
  W.visit(d,real);R.from_rail(real)
@@ -651,7 +654,9 @@ finish_accessory=function(d,moving)
   else attempt_failed(job);d.state="accessories" end
   return
  end
- if real.type=="train-stop" then
+ if not real.valid then
+  -- Replaced by its mod while it was revived: built, nothing left to check.
+ elseif real.type=="train-stop" then
   if real.connected_rail~=job.rail then W.block(d,"contact","stop-binding");return end
  else
   -- At a switch the ends of several rails share the place of the signal, and

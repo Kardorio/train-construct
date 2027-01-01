@@ -57,7 +57,11 @@ function I.revive(depot, ghost, category)
  local collided,real=ghost.revive{overflow=depot.recovery,raise_revive=true}
  -- A revived tile has no entity: success is only reported by the first value.
  if tile and collided~=nil then real=true end
- if not real or (not tile and not real.valid) then
+ -- A mod may replace the revived entity while the revive is raised: the ghost
+ -- is gone and the entity is invalid, yet it was built and paid for. It was
+ -- refunded and counted as a failed attempt.
+ local replaced=real~=nil and not tile and not real.valid and not ghost.valid
+ if not real or (not tile and not real.valid and not replaced) then
   local restored=inventory.insert(cost)
   if restored<cost.count then depot.recovery.insert{name=cost.name,quality=cost.quality,count=cost.count-restored} end
   if ghost.valid then ghost.force=old_force end
