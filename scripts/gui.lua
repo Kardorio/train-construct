@@ -6,7 +6,7 @@ local Categories=require("scripts.categories")
 local Circuit=require("scripts.circuit")
 local Gui={}
 local ROOT="ct_window"
-local LAYOUT=8
+local LAYOUT=9
 local C=require("scripts.constants")
 local ORDER={}
 for _,name in ipairs{"rail","rail-ramp","rail-support","rail-signal","rail-chain-signal","train-stop","landfill","cliff-explosives"} do
@@ -76,11 +76,13 @@ function Gui.open(player,depot,anchor)
  local spacer=frame.add{type="empty-widget"}
  spacer.style.vertically_stretchable=true;spacer.style.minimal_height=0
  local controls=section(frame,"ct_controls_section","section-controls")
- local row=controls.add{type="flow",direction="horizontal"}
- row.style.top_margin=4;row.style.horizontal_spacing=6
+ local row=controls.add{type="flow",name="ct_controls_row",direction="horizontal"}
+ row.style.top_margin=4;row.style.horizontal_spacing=6;row.style.vertical_align="center"
  for _,action in ipairs{"start","pause","recall"} do
   row.add{type="button",caption={"ct."..action},style=action=="start" and "green_button" or "button",tags={depot_id=depot.id,action=action}}
  end
+ local unlock=row.add{type="checkbox",name="ct_unlock",state=false,caption={"ct.unlock-removal"},tooltip={"ct.unlock-removal-tooltip"},tags={depot_id=depot.id}}
+ unlock.style.left_margin=12
  Gui.update(player)
 end
 function Gui.update(player)
@@ -90,7 +92,7 @@ function Gui.update(player)
  if not depot then Gui.close(player);return end
  local status,construction,options=frame.ct_status_section,frame.ct_build_section,frame.ct_options_section
  if frame.tags.layout_version~=LAYOUT or not (status and status.ct_status and status.ct_built and status.ct_missing and
-  construction and construction.ct_targets and options and options.ct_bots and frame.ct_circuit_section and frame.ct_controls_section) then
+  construction and construction.ct_targets and options and options.ct_bots and frame.ct_circuit_section and frame.ct_controls_section and frame.ct_controls_section.ct_controls_row and frame.ct_controls_section.ct_controls_row.ct_unlock) then
   local anchor=frame.anchor
   Gui.open(player,depot,anchor and anchor.gui)
   return
@@ -115,6 +117,7 @@ function Gui.update(player)
  status.ct_status.caption={"ct.state",{"ct-state."..depot.state}}
  status.ct_built.caption={"ct.built",depot.built or 0}
  options.ct_bots.state=depot.bot_enabled
+ frame.ct_controls_section.ct_controls_row.ct_unlock.state=(depot.entity and depot.entity.valid and depot.entity.minable_flag) or false
  -- Wire boxes are unchecked and greyed while their signal is off, so a ticked
  -- but inactive colour never suggests that the wire carries something.
  for key,config in pairs{contents=Circuit.contents(depot),request=depot.request or {}} do
@@ -151,6 +154,7 @@ function Gui.event(event)
   local count=tonumber(element.text)
   if count and count>=0 and count<=100000 then depot.targets[element.tags.target]=math.floor(count) end
  elseif element.name=="ct_bots" then R.policy(depot,element.state)
+ elseif element.name=="ct_unlock" then F.set_removable(depot,element.state)
  elseif element.tags.circuit then
   local key=element.tags.circuit
   local config=key=="contents" and Circuit.contents(depot) or depot.request or {}
