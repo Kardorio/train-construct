@@ -3,8 +3,9 @@ local Categories=require("scripts.categories")
 local I=require("scripts.inventory")
 local Obstacles={}
 -- item-entity: items lying on the ground (spilled by a full inventory) block a
--- rail ghost for the game's placement check.
-local clear_types={"tree","simple-entity","cliff","item-entity"}
+-- rail ghost for the game's placement check. fish: fish and the swimming seaweed
+-- of Pyanodon (also type "fish") under supports and ramps on water.
+local clear_types={"tree","simple-entity","cliff","item-entity","fish"}
 function Obstacles.placeable(depot,ghost)
  return ghost.surface.can_place_entity{name=ghost.ghost_name,position=ghost.position,direction=ghost.direction,
   force=game.forces[depot.force_index],build_check_type=defines.build_check_type.ghost_revive}
@@ -40,7 +41,7 @@ local function enclosing(box)
  return cx-w,cy-h,cx+w,cy+h
 end
 local function clearable(depot,entity)
- if entity.type=="tree" or entity.type=="item-entity" then return true end
+ if entity.type=="tree" or entity.type=="item-entity" or entity.type=="fish" then return true end
  if entity.type=="simple-entity" then return entity.prototype.count_as_rock_for_filtered_deconstruction==true end
  if entity.type=="cliff" then
   return entity.prototype.cliff_explosive_prototype~=nil and Categories.allowed(depot,C.explosive) and Categories.unlocked(depot.force_index,C.explosive)
@@ -65,6 +66,14 @@ function Obstacles.clearance(depot,ghost)
  local found={}
  for _,entity in pairs(surface.find_entities_filtered{area=box,type=clear_types}) do
   if clearable(depot,entity) then found[#found+1]=entity end
+ end
+ -- Anything neutral the player marked for deconstruction (plants a blueprint
+ -- marks under its ghosts): mined like trees. Cliffs keep their own rule above,
+ -- which follows the explosives category.
+ if #found==0 then
+  for _,entity in pairs(surface.find_entities_filtered{area=box,force="neutral",to_be_deconstructed=true}) do
+   if entity.minable and entity.type~="cliff" and entity.type~="entity-ghost" and entity.type~="tile-ghost" then found[#found+1]=entity end
+  end
  end
  local target=nearest(found,p)[1]
  if target then return {kind=target.type=="cliff" and "cliff" or "mine",entity=target} end
