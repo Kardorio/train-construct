@@ -107,6 +107,9 @@ function Obstacles.clear(depot,ghost)
  -- the train goes home to unload first.
  local cargo=I.cargo(depot)
  if not cargo then return nil,"obstacle" end
+ -- mine() does not refuse when the products do not fit: it spills them on the
+ -- ground, where they block the next ghost. Unload first instead.
+ if cargo.count_empty_stacks()==0 then return nil,"full" end
  if not entity.mine{inventory=cargo,force=false,raise_destroyed=true} then
   return nil,entity.valid and "full" or "obstacle"
  end
