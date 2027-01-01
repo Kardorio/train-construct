@@ -134,6 +134,8 @@ local function flood(d,s,anchor)
  return count
 end
 add("neighbor","tree-01",false,false)
+-- A permanent obstacle: set aside 30 seconds twice, then ten minutes; Start resets.
+add("aside","wooden-chest",false,false)
 local function begin(index)
  local case=cases[index]
  if not case then
@@ -162,7 +164,7 @@ local function begin(index)
   test.alt_name=test.alternative.ghost_name;test.alt_heading=test.alternative.direction
   test.alt_cost=test.alternative.ghost_prototype.items_to_place_this[1].count
  end
- if case.kind=="static" or case.kind=="fork" then
+ if case.kind=="static" or case.kind=="fork" or case.kind=="aside" then
   test.blocker=blocked_position(d,g,case.name,test.alternative);test.blocker_health=test.blocker.health
   if case.marked then check(test.blocker.order_deconstruction(game.forces.player),"deconstruction mark rejected") end
   test.phase="blocked"
@@ -176,6 +178,7 @@ local function begin(index)
   test.neighbor_health=test.neighbor.health
   check(O.can_place(d,g),"neighbor outside footprint blocked placement")
  end
+ if case.kind=="aside" then test.phase="aside" end
  if case.kind=="fork" then
   test.phase="finish"
   check(O.can_place(d,test.alternative),"fork obstacle overlaps alternative")
@@ -286,19 +289,40 @@ script.on_event(defines.events.on_tick,function()
   test.phase="blocked";test.start=game.tick
   test.head={x=d.head.position.x,y=d.head.position.y};test.rear={x=d.rear.position.x,y=d.rear.position.y}
  end
- -- 012-AC1/AC3: monitor every tick, across a full retry interval.
+ -- 012-AC1/AC3: monitor every tick, until the ghost is set aside and the
+ -- train leaves for other work.
  if test.phase=="blocked" then
   check(G.same(d.head.position,test.head) and G.same(d.rear.position,test.rear),"blocked approach moved")
   check(test.blocker.valid and test.blocker.health==test.blocker_health,"train mined or damaged obstacle")
   check(test.ghost.valid and rail_total(d)==100 and (d.built or 0)==0,"blocked rail stock changed")
   check(d.enabled,"safe stop disabled automatic retry")
-  if game.tick-test.start>=330 then
+  if obstacles_server and not test.saved and game.tick-test.start>=200 then
+   test.saved=true;game.auto_save("ct-obstacles-blocked")
+   mark("SAVE blocked")
+  end
+  if game.tick-test.start>=285 then
    check(d.state=="obstacle" and d.head.train.speed==0 and d.head.train.manual_mode,"missing obstacle wait state")
+   local entry=d.blocked_skip and d.blocked_skip[test.ghost.unit_number]
+   check(entry and entry.fails==1 and entry.retry>game.tick,"blocked ghost not set aside")
    -- 012-AC4/AC5: only the native robot removes the obstacle.
-   if obstacles_server and not test.saved then
-    test.saved=true;game.auto_save("ct-obstacles-blocked")
-    mark("SAVE blocked")
-   elseif not obstacles_server or game.tick-test.start>=390 then robot(test) end
+   robot(test)
+  end
+ elseif test.phase=="aside" then
+  local entry=d.blocked_skip and d.blocked_skip[test.ghost.unit_number]
+  check(test.blocker.valid and test.ghost.valid and rail_total(d)==100 and (d.built or 0)==0 and d.enabled,"set aside ghost changed something")
+  local fails=entry and entry.fails or 0
+  if fails~=(test.fails or 0) then
+   check(fails==(test.fails or 0)+1 and d.state=="obstacle","failure miscounted")
+   check(not test.retry or game.tick>=test.retry,"ghost retried before its delay")
+   check(entry.retry==game.tick+(fails>=3 and 36000 or 1800) or entry.retry==game.tick-1+(fails>=3 and 36000 or 1800),"wrong delay after failure "..fails)
+   mark("ASIDE "..fails.." at "..(game.tick-test.start))
+   test.fails=fails;test.retry=entry.retry
+   if fails==3 then
+    test.blocker.destroy()
+    W.pause(d);W.start(d)
+    check(not d.blocked_skip,"Start kept the ghost aside")
+    test.phase="finish"
+   end
   end
  elseif test.phase=="robot" then
   if test.blocker.valid then

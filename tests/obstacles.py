@@ -39,14 +39,14 @@ def mutate(mod, mutation):
     source = path.read_text()
     if mutation == "motion":
         start = source.index("function W.motion(d)")
-        old = "if option and not Obstacles.can_place(d,option.record.entity) then W.obstructed(d);return end"
+        old = "if option and not Obstacles.can_place(d,option.record.entity) then skip_ghost(d,option.record.id);W.obstructed(d);return end"
         assert source[start:].count(old) == 1, "Motion mutation hook changed"
         source = source[:start] + source[start:].replace(old, "", 1)
     elif mutation == "payment":
         start, end = source.index("local function build(d)"), source.index("finish_accessory=function")
         # Since obstacle clearing, two guards protect the payment, each enough alone.
         body = source[start:end]
-        for old in ("if not Obstacles.can_place(d,option.record.entity) then W.obstructed(d);return end",
+        for old in ("if not Obstacles.can_place(d,option.record.entity) then skip_ghost(d,option.record.id);W.obstructed(d);return end",
                     "if not Obstacles.placeable(d,ghost) then clear_step(d,ghost,contact);return end"):
             assert body.count(old) == 1, "Payment mutation hook changed"
             body = body.replace(old, "", 1)
@@ -133,7 +133,7 @@ def run(binary, project, work, case, mutation=None, persistence=False):
             result = command(["--test-save", str(saves[0]), "--test-ticks", "15000"])
             assert result.returncode == 0 and "CT_OBSTACLES RELOADED blocked" in logs[-1], logs[-1][-10000:]
         else:
-            result = command(["--test-save", str(work / "test.zip"), "--test-ticks", "40000"])
+            result = command(["--test-save", str(work / "test.zip"), "--test-ticks", "60000"])
             if mutation:
                 expected = {"collision": "blocked approach moved", "motion": "dynamic stop was not immediate",
                             "stop": "dynamic stop was not immediate", "payment": "payment attempted while obstructed"}[mutation]
@@ -150,7 +150,7 @@ def run(binary, project, work, case, mutation=None, persistence=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=("all", "static", "clear", "dynamic", "payment", "fork", "neighbor", "guards", "landfill"), default="all")
+    parser.add_argument("--case", choices=("all", "static", "clear", "dynamic", "payment", "fork", "neighbor", "guards", "landfill", "aside"), default="all")
     parser.add_argument("--mutation", action="store_true", help="also require rejection of four private mutants")
     parser.add_argument("--reload", action="store_true", help="also produce and reload a real blocked save")
     args = parser.parse_args()
