@@ -309,6 +309,28 @@ local function settle(d)
  elseif not F.at_home(d) then forget_accessory_shortage(d);W.home(d,"home")
  else forget_accessory_shortage(d);d.next_dispatch=game.tick+300 end
 end
+-- Frontier ids sorted by straight distance from the nearer end of the train,
+-- ties by id, so every machine sorts them the same way.
+local function nearest_first(d,ids)
+ local hp=d.head and d.head.valid and d.head.position
+ if not hp then return ids end
+ local rp=(d.rear and d.rear.valid) and d.rear.position or hp
+ local distance={}
+ for _,id in ipairs(ids) do
+  local record=storage.ct.ghosts[id]
+  local p=record and record.entity.valid and record.entity.position
+  if p then
+   distance[id]=math.min((p.x-hp.x)^2+(p.y-hp.y)^2,(p.x-rp.x)^2+(p.y-rp.y)^2)
+  else distance[id]=math.huge end
+ end
+ local order={}
+ for i,id in ipairs(ids) do order[i]=id end
+ table.sort(order,function(a,b)
+  if distance[a]~=distance[b] then return distance[a]<distance[b] end
+  return a<b
+ end)
+ return order
+end
 local function dispatch(d)
  if not Categories.allowed(d,"rail") then return false end
  if game.tick<(d.path_retry or 0) then return false end
@@ -319,11 +341,18 @@ local function dispatch(d)
   d.frontier_revision=revision;d.frontier_checked=0;d.frontier_anchor=1;d.frontier_obstructed=nil
  end
  if d.frontier_total~=#ids then d.frontier_total=#ids;d.frontier_checked=0;d.frontier_anchor=1 end
+ -- Each pass goes through the frontier nearest first, so the train finishes
+ -- the work around it before crossing the map (in the order the ghosts were
+ -- placed it jumped between far corners after every run).
+ if (d.frontier_checked or 0)==0 and (d.frontier_anchor or 1)==1 then
+  d.frontier_order=nearest_first(d,ids);d.frontier_cursor=1
+ end
+ local order=d.frontier_order or ids
  local candidates,goals={},{}
  local processed=0
- while processed<32 and (d.frontier_checked or 0)<#ids and #goals<16 do
-  if d.frontier_cursor>#ids then d.frontier_cursor=1 end
-  local id=ids[d.frontier_cursor]
+ while processed<32 and (d.frontier_checked or 0)<#order and #goals<16 do
+  if d.frontier_cursor>#order then d.frontier_cursor=1 end
+  local id=order[d.frontier_cursor]
   local record=storage.ct.ghosts[id];local frontier=storage.ct.frontiers[id]
   local eligible=record and record.entity.valid and record.owner==d.force_index and record.surface==d.surface_index and frontier and
    (not storage.ct.claims[id] or storage.ct.claims[id]==d.id)
@@ -344,7 +373,7 @@ local function dispatch(d)
    d.frontier_checked=(d.frontier_checked or 0)+1;processed=processed+1
   else d.frontier_anchor=index;break end
  end
- local complete=d.frontier_checked>=#ids
+ local complete=d.frontier_checked>=#order
  local obstructed=d.frontier_obstructed
  if complete then d.frontier_checked=0;d.frontier_anchor=1 end
  if #goals==0 then
