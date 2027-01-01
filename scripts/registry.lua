@@ -215,11 +215,16 @@ function R.tick()
    for _,entity in pairs(surface.find_entities_filtered{area={{job.x,job.y},{job.x+8,job.y+8}},type="entity-ghost"}) do R.register(entity) end
   end
  end
- for _=1,8 do
+ -- Ghosts that are gone by now only cost a look; 8 real ones per pass. After
+ -- an update every known rail ghost is queued again, most of them long built.
+ local looked,found=0,0
+ while looked<400 and found<8 do
   local id=state.dirty[state.dirty_head]
   if not id then break end
   state.dirty[state.dirty_head]=false;state.dirty_head=state.dirty_head+1
-  discover(id)
+  looked=looked+1
+  local record=state.ghosts[id]
+  if record and record.entity.valid and record.rail then found=found+1;discover(id) end
  end
  for _=1,32 do
   local id=state.ghost_order[state.policy_cursor]
