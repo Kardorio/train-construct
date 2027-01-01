@@ -29,6 +29,22 @@ function W.fleet_limit(d)
  end
  return true
 end
+-- A ghost the train failed on (an obstacle it cannot remove, a support that
+-- cannot be placed) is reported once and then left alone for 10 minutes while
+-- the train builds elsewhere: such an obstacle may never leave, and the train
+-- retried it for good. Start after Pause tries again at once.
+local BLOCKED_SKIP=36000
+local function skipped(d,id)
+ local until_tick=d.blocked_skip and d.blocked_skip[id]
+ if not until_tick then return false end
+ if until_tick<=game.tick then d.blocked_skip[id]=nil;return false end
+ return true
+end
+local function skip_ghost(d,id)
+ if not id then return end
+ d.blocked_skip=d.blocked_skip or {}
+ d.blocked_skip[id]=game.tick+BLOCKED_SKIP
+end
 -- station: target the depot stop by name instead of its rail, so the train
 -- overview shows the station rather than coordinates. Only valid when the
 -- train arrives in the stop's own direction.
@@ -37,7 +53,7 @@ local function drive(d,rail,direction,arrival,station)
  if not (rail and rail.valid and F.valid(d)) then F.damage(d);return false end
  if arrival=="build" then
   local option=next_ghost(d,rail,direction)
-  if option and not Obstacles.can_place(d,option.record.entity) then return W.obstructed(d) end
+  if option and not Obstacles.can_place(d,option.record.entity) then skip_ghost(d,option.record.id);return W.obstructed(d) end
  end
  local t=train(d)
  guard(function()
@@ -146,6 +162,7 @@ function W.start(d)
  if W.fleet_limit(d) then return end
  if not F.valid(d) then F.damage(d);return end
  d.enabled=true;d.auto_controlled=false;d.retry_at=nil;d.message=nil;d.return_search=nil;d.return_attempts=nil;d.blocked_return=nil;d.frontier_checked=0;d.frontier_anchor=1
+ d.blocked_skip=nil
  d.state=F.at_home(d) and "loading" or "idle"
  d.frontier_obstructed=nil
  -- A player who presses start wants everything tried again now.
@@ -314,7 +331,8 @@ local function dispatch(d)
   local eligible=record and record.entity.valid and record.owner==d.force_index and record.surface==d.surface_index and frontier and
    (not storage.ct.claims[id] or storage.ct.claims[id]==d.id)
   if eligible and not Categories.allowed(d,record.entity.ghost_name) then eligible=false end
-  if eligible and not Obstacles.can_place(d,record.entity) then d.frontier_obstructed=true;eligible=false end
+  if eligible and skipped(d,id) then eligible=false end
+  if eligible and not Obstacles.can_place(d,record.entity) then d.frontier_obstructed=d.frontier_obstructed or id;eligible=false end
   local index=d.frontier_anchor or 1
   if eligible then
    while index<=#frontier.anchors and #goals<16 do
@@ -336,7 +354,10 @@ local function dispatch(d)
  if #goals==0 then
   if complete then
    d.frontier_obstructed=nil
-   if obstructed then W.obstructed(d);return nil end
+   if obstructed then
+    if type(obstructed)=="number" then skip_ghost(d,obstructed) end
+    W.obstructed(d);return nil
+   end
    return false
   end
   return nil
@@ -504,7 +525,7 @@ end
 local function clear_step(d,ghost,contact)
  local done,why=Obstacles.clear(d,ghost)
  if done then d.cleared=(d.cleared or 0)+1;Tools.pulse(d,contact);return end
- if why=="materials" or why=="full" then refill_rails(d) else W.obstructed(d) end
+ if why=="materials" or why=="full" then refill_rails(d) else skip_ghost(d,d.task);W.obstructed(d) end
 end
 local function wagon_robots(d)
  local network=d.wagon and d.wagon.valid and d.wagon.logistic_network
@@ -538,7 +559,12 @@ local function build(d)
   d.task=nil;d.state="idle";d.next_dispatch=game.tick+30
   return
  end
- if not Obstacles.can_place(d,option.record.entity) then W.obstructed(d);return end
+ if skipped(d,option.record.id) then
+  if d.task then storage.ct.claims[d.task]=nil end
+  d.task=nil;d.state="idle";d.next_dispatch=game.tick+30
+  return
+ end
+ if not Obstacles.can_place(d,option.record.entity) then skip_ghost(d,option.record.id);W.obstructed(d);return end
  local ending=d.anchor.get_rail_end(d.direction)
  local contact=G.train_contact(d.head,d.rear,d.anchor,d.direction,ending.location.position)
  if not contact then
@@ -550,11 +576,11 @@ local function build(d)
  if C.elevated_types[ghost.ghost_name] and not Obstacles.placeable(d,ghost) then
   -- One support per step; the rail is retried on the next worker tick.
   local support=Obstacles.supports(d,ghost)[1]
-  if not (support and Categories.allowed(d,C.support)) then W.obstructed(d);return end
+  if not (support and Categories.allowed(d,C.support)) then skip_ghost(d,d.task);W.obstructed(d);return end
   if not Obstacles.placeable(d,support) then clear_step(d,support,contact);return end
   local built,why=I.revive(d,support)
   if built then Tools.pulse(d,contact);return end
-  if why=="materials" then refill_rails(d) else W.obstructed(d) end
+  if why=="materials" then refill_rails(d) else skip_ghost(d,d.task);W.obstructed(d) end
   return
  end
  if not Obstacles.placeable(d,ghost) then clear_step(d,ghost,contact);return end
@@ -643,7 +669,7 @@ function W.motion(d)
  if W.fleet_limit(d) then return end
  if d.arrival=="build" and d.anchor and d.anchor.valid then
   local option=next_ghost(d,d.anchor,d.direction)
-  if option and not Obstacles.can_place(d,option.record.entity) then W.obstructed(d);return end
+  if option and not Obstacles.can_place(d,option.record.entity) then skip_ghost(d,option.record.id);W.obstructed(d);return end
   local joint=d.anchor.get_rail_end(d.direction).location.position
   if math.min(G.distance(d.head.position,joint),G.distance(d.rear.position,joint))<144 then
    if math.abs(t.speed)>C.work_speed then t.speed=t.speed<0 and -C.work_speed or C.work_speed end
