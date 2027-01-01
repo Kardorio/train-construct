@@ -548,6 +548,20 @@ local function build(d)
  d.task=option.record.id
  local ghost=option.record.entity
  if C.elevated_types[ghost.ghost_name] and not Obstacles.placeable(d,ghost) then
+  -- A wide gap between two supports: the far half first, one rail per step,
+  -- from the other support back towards the train.
+  local far=Obstacles.far_side(d,ghost)
+  if far then
+   if not Obstacles.placeable(d,far.entity) then clear_step(d,far.entity,contact);return end
+   local built,why=I.revive(d,far.entity)
+   if built then
+    Tools.pulse(d,contact)
+    R.unregister(far.id)
+    if built.valid then W.visit(d,built);R.from_rail(built) end
+    return
+   end
+   if why=="materials" then refill_rails(d);return end
+  end
   -- One support per step; the rail is retried on the next worker tick.
   local support=Obstacles.supports(d,ghost)[1]
   if not (support and Categories.allowed(d,C.support)) then W.obstructed(d);return end

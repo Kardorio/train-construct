@@ -1,6 +1,7 @@
 local C=require("scripts.constants")
 local Categories=require("scripts.categories")
 local I=require("scripts.inventory")
+local Spans=require("scripts.spans")
 local Obstacles={}
 local clear_types={"tree","simple-entity","cliff"}
 function Obstacles.placeable(depot,ghost)
@@ -24,6 +25,15 @@ function Obstacles.supports(depot,ghost)
  local p=ghost.position
  local found=ghost.surface.find_entities_filtered{ghost_name=C.support,area={{p.x-16,p.y-16},{p.x+16,p.y+16}},force=game.forces[depot.force_index]}
  return nearest(found,p)
+end
+-- The far half of a gap between two supports, see spans.lua.
+function Obstacles.far_side(depot,ghost)
+ if not (ghost and ghost.valid and C.elevated_types[ghost.ghost_name]) then return end
+ return Spans.far_side(depot.force_index,ghost,function(other)
+  return Categories.allowed(depot,other.ghost_name) and (Obstacles.placeable(depot,other) or
+   -- A ramp stands on the ground: trees, water and the like are cleared first.
+   (other.ghost_name=="rail-ramp" and Obstacles.clearance(depot,other)~=nil))
+ end)
 end
 -- Curved rails report a rotated box: its corners alone miss part of the footprint.
 local function enclosing(box)
@@ -71,7 +81,7 @@ function Obstacles.can_place(depot,ghost)
  if not (ghost and ghost.valid and ghost.type=="entity-ghost") then return false end
  if Obstacles.placeable(depot,ghost) then return true end
  if C.elevated_types[ghost.ghost_name] then
-  return Categories.allowed(depot,C.support) and #Obstacles.supports(depot,ghost)>0
+  return (Categories.allowed(depot,C.support) and #Obstacles.supports(depot,ghost)>0) or Obstacles.far_side(depot,ghost)~=nil
  end
  return Obstacles.clearance(depot,ghost)~=nil
 end
