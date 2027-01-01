@@ -598,6 +598,35 @@ local function wait_robots(d)
  d.robot_since=nil
  if d.anchor and d.anchor.valid then drive(d,d.anchor,d.direction,"build") else d.state="idle" end
 end
+-- Return reserve: while the wagon holds no more rails than this, the train
+-- checks every 20 rails whether it still has a way home. With a way home it
+-- goes to load now, while the way is open; without one it is in a fresh
+-- one-way branch and spends the reserve to close it. Capped at a third of the
+-- rail target, so a small target never sends it home right after loading.
+local RESERVE_DEFAULT=300
+local RESERVE_STEP=20
+local function return_reserve(d)
+ local reserve=d.return_reserve or RESERVE_DEFAULT
+ local target=(d.targets and d.targets.rail) or 0
+ return math.min(reserve,math.floor(target/3))
+end
+local function early_refill(d)
+ local reserve=return_reserve(d)
+ if reserve<=0 then return false end
+ local cargo=I.cargo(d)
+ if not cargo then return false end
+ local rails=cargo.get_item_count("rail")
+ if rails>reserve then d.reserve_checked=nil;return false end
+ if rails==0 then return false end
+ if d.reserve_checked and d.reserve_checked-rails<RESERVE_STEP then return false end
+ if storage.ct.path_budget<=0 then return false end
+ storage.ct.path_budget=storage.ct.path_budget-1
+ d.reserve_checked=rails
+ if not native_exit(d,false).found_path then return false end
+ d.reserve_checked=nil
+ refill_rails(d)
+ return true
+end
 local function build(d)
  if I.low_fuel(d) then refill_rails(d);return end
  if not (d.anchor and d.anchor.valid) then d.task=nil;d.state="idle";return end
@@ -618,6 +647,7 @@ local function build(d)
  if not contact then
   W.block(d,"contact","rail");return
  end
+ if early_refill(d) then return end
  if not claim(d,option.record.id) then d.state="idle";return end
  d.task=option.record.id
  local ghost=option.record.entity
