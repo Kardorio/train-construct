@@ -6,7 +6,7 @@ local Categories=require("scripts.categories")
 local Circuit=require("scripts.circuit")
 local Gui={}
 local ROOT="ct_window"
-local LAYOUT=9
+local LAYOUT=10
 local C=require("scripts.constants")
 local ORDER={}
 for _,name in ipairs{"rail","rail-ramp","rail-support","rail-signal","rail-chain-signal","train-stop","landfill","cliff-explosives"} do
@@ -56,13 +56,15 @@ function Gui.open(player,depot,anchor)
   wrapping(targets.add{type="label",caption=prototypes.item[name].localised_name},155)
   local field=targets.add{type="textfield",name="ct_target_"..name,text=tostring(depot.targets[name] or 0),numeric=true,allow_decimal=false,allow_negative=false,tags={depot_id=depot.id,target=name}}
   field.style.width=70
+  -- The rail reserve belongs to the rail target: its row comes right below.
+  if name=="rail" then
+   targets.add{type="empty-widget"}
+   wrapping(targets.add{type="label",caption={"",{"ct.return-reserve"}," [img=info]"},tooltip={"ct.return-reserve-tooltip"}},155)
+   local amount=targets.add{type="textfield",name="ct_return_reserve",text=tostring(depot.return_reserve or C.return_reserve),numeric=true,allow_decimal=false,allow_negative=false,tooltip={"ct.return-reserve-tooltip"},tags={depot_id=depot.id}}
+   amount.style.width=70
+  end
   end
  end
- local reserve=construction.add{type="flow",name="ct_reserve_row",direction="horizontal"}
- reserve.style.vertical_align="center";reserve.style.horizontal_spacing=8
- reserve.add{type="label",caption={"ct.return-reserve"},tooltip={"ct.return-reserve-tooltip"}}
- local amount=reserve.add{type="textfield",name="ct_return_reserve",text=tostring(depot.return_reserve or C.return_reserve),numeric=true,allow_decimal=false,allow_negative=false,tooltip={"ct.return-reserve-tooltip"},tags={depot_id=depot.id}}
- amount.style.width=60
  local options=section(frame,"ct_options_section","section-options")
  options.add{type="checkbox",name="ct_bots",state=depot.bot_enabled,caption={"ct.reserve"},tooltip={"ct.reserve-tooltip"},tags={depot_id=depot.id}}
  -- Same layout as the Train Foundry circuit block: one row per signal, its
@@ -96,12 +98,6 @@ function Gui.update(player)
  if not frame then return end
  local depot=storage.ct.depots[frame.tags.depot_id]
  if not depot then Gui.close(player);return end
- -- A panel opened before the rail reserve row existed is built again.
- if frame.ct_build_section and not frame.ct_build_section.ct_reserve_row then
-  local anchor=frame.anchor
-  Gui.open(player,depot,anchor and anchor.gui)
-  return
- end
  local status,construction,options=frame.ct_status_section,frame.ct_build_section,frame.ct_options_section
  if frame.tags.layout_version~=LAYOUT or not (status and status.ct_status and status.ct_built and status.ct_missing and
   construction and construction.ct_targets and options and options.ct_bots and frame.ct_circuit_section and frame.ct_controls_section and frame.ct_controls_section.ct_unlock) then
