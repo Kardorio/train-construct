@@ -1,6 +1,7 @@
 local C = require("scripts.constants")
 local G = require("scripts.geometry")
 local Categories=require("scripts.categories")
+local Legacy=require("scripts.legacy")
 local R = {}
 local function data() return storage.ct end
 function R.initialize()
@@ -146,7 +147,7 @@ function R.from_rail(rail)
  data().rail_revision=(data().rail_revision or 0)+1
  local owner=rail.force.index
  for _,d in ipairs{defines.rail_direction.front,defines.rail_direction.back} do
-  for _,ext in ipairs(rail.get_rail_end(d).get_rail_extensions("rail")) do
+  for _,ext in ipairs(Legacy.extensions(rail.get_rail_end(d))) do
    if C.rail_types[ext.name] then R.frontier(R.lookup(owner,rail.surface.index,ext.name,ext.position,ext.direction),rail,d) end
   end
  end
@@ -159,7 +160,7 @@ local function discover(id)
  local rails=ghost.surface.find_entities_filtered{area={{p.x-12,p.y-12},{p.x+12,p.y+12}},type=C.anchor_types,force=game.forces[record.owner]}
  for _,rail in pairs(rails) do
   for _,d in ipairs{defines.rail_direction.front,defines.rail_direction.back} do
-   for _,ext in ipairs(rail.get_rail_end(d).get_rail_extensions("rail")) do
+   for _,ext in ipairs(Legacy.extensions(rail.get_rail_end(d))) do
     if ext.name==ghost.ghost_name and ext.direction==ghost.direction and G.same(ext.position,ghost.position) then R.frontier(record,rail,d) end
    end
   end

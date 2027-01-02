@@ -18,15 +18,15 @@ local C={
 }
 C.track_types={"straight-rail","half-diagonal-rail","curved-rail-a","curved-rail-b","rail-ramp",
  "elevated-straight-rail","elevated-half-diagonal-rail","elevated-curved-rail-a","elevated-curved-rail-b"}
--- Track the train can start from. Rails kept from a save older than 2.0 can be
--- extended by new ones but never built: they stay out of rail_types, which also
--- decides which ghosts are reserved for the train.
+-- Track the train can start from. Rails kept from a save older than 2.0 (and
+-- blueprints made with them) are built like new ones: their ghosts join new
+-- rails, see legacy.lua, so they are rail_types too.
 C.anchor_types={};C.straight_types={"straight-rail"};C.legacy_types={};C.legacy_rails={}
 for _,kind in ipairs(C.track_types) do C.anchor_types[#C.anchor_types+1]=kind end
 if prototypes and prototypes.entity then
  local present={["legacy-straight-rail"]=false,["legacy-curved-rail"]=false}
  for name,prototype in pairs(prototypes.entity) do
-  if present[prototype.type]~=nil then present[prototype.type]=true;C.legacy_rails[name]=true end
+  if present[prototype.type]~=nil then present[prototype.type]=true;C.legacy_rails[name]=true;C.rail_types[name]=true end
  end
  for _,kind in ipairs{"legacy-straight-rail","legacy-curved-rail"} do
   if present[kind] then C.legacy_types[#C.legacy_types+1]=kind;C.anchor_types[#C.anchor_types+1]=kind end

@@ -6,6 +6,7 @@ local F=require("scripts.factory")
 local Categories=require("scripts.categories")
 local Tools=require("scripts.train-tools")
 local Obstacles=require("scripts.obstacles")
+local Legacy=require("scripts.legacy")
 local W={}
 local next_ghost,robot_stop
 local directions={defines.rail_direction.front,defines.rail_direction.back}
@@ -298,7 +299,7 @@ end
 next_ghost=function(d,rail,direction)
  if not Categories.allowed(d,"rail") then return end
  local options={}
- for _,ext in ipairs(rail.get_rail_end(direction).get_rail_extensions("rail")) do
+ for _,ext in ipairs(Legacy.extensions(rail.get_rail_end(direction))) do
   if C.rail_types[ext.name] and Categories.allowed(d,ext.name) then
    local record=R.lookup(d.force_index,d.surface_index,ext.name,ext.position,ext.direction)
    if record and (not storage.ct.claims[record.id] or storage.ct.claims[record.id]==d.id) then
