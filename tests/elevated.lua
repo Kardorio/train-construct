@@ -1,5 +1,6 @@
 -- Elevated plan: ground -> ramp -> elevated straights -> ramp -> ground, with the
--- supports the elevated rails need and one signal on the elevated track.
+-- supports the elevated rails need and one signal on the elevated track. With gap,
+-- supports stand 20 tiles apart: the middle can only be built from the far one.
 local C=require("scripts.constants")
 local I=require("scripts.inventory")
 local Obstacles=require("scripts.obstacles")
@@ -60,9 +61,11 @@ script.on_init(function()
  local current=s.create_entity{name="rail-ramp",position=extension(first,"rail-ramp",north).position,direction=north,force="player"}
  plan[#plan+1]=current
  local signal
- for i=1,12 do
+ for i=1,gap and 30 or 12 do
   local e=extension(current,"elevated-straight-rail",north)
-  if not s.can_place_entity{name=e.name,position=e.position,direction=e.direction,force="player"} then
+  if gap then
+   if i%10==4 then supports[#supports+1]=assert(s.create_entity{name=C.support,position=e.goal.position,direction=north,force="player"}) end
+  elseif not s.can_place_entity{name=e.name,position=e.position,direction=e.direction,force="player"} then
    local support=s.create_entity{name=C.support,position=e.goal.position,direction=north,force="player"}
    assert(support,"Support placement failed")
    supports[#supports+1]=support

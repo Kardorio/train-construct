@@ -64,9 +64,9 @@ def main():
         # Restore a single defect in this disposable source copy only.
         worker = project / "scripts/worker.lua"
         source = worker.read_text()
-        hook = " Tools.pulse(d,contact)\n"
+        hook = "\n Tools.pulse(d,contact)\n"
         assert source.count(hook) == 1, "Worker pulse hook changed"
-        worker.write_text(source.replace(hook, ""))
+        worker.write_text(source.replace(hook, "\n"))
         result = subprocess.run([sys.executable, str(tests / "engine.py"), "--scenario", "engine"],
                                 env=environment, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=180)
