@@ -232,6 +232,11 @@ local function setup()
   log("CT_TEST module-gui "..helpers.table_to_json{heading=heading,layout_version=5,buttons=4,registered_click=true,targets_preserved=true,legacy_rebuilt=true,table_rebuilt=true,proxy_anchor=true,container_anchor=true})
   Runtime.gui.close(player);player.opened=nil
  end
+ assert(not d.entity.minable_flag,"Depot is not locked against mining")
+ F.set_removable(d,true)
+ assert(d.entity.minable_flag and d.unlock_until==game.tick+3600,"Depot unlock did not allow mining")
+ F.set_removable(d,false)
+ assert(not d.entity.minable_flag and not d.unlock_until,"Depot did not lock again")
  local center=d.wagon.position
  local backbone={}
  for _,sign in ipairs{-1,1} do

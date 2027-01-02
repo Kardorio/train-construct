@@ -81,6 +81,8 @@ function F.create(entity)
  end
  if layout then for _,component in ipairs(layout.created) do created[#created+1]=component end end
  for _,e in ipairs(created) do e.minable_flag=false;state.components[e.unit_number]=id end
+ -- The depot itself is locked against mining; the panel unlocks it for a while.
+ entity.minable_flag=false
  local targets={}
  for name,count in pairs(C.targets) do targets[name]=count end
  local depot={
@@ -110,6 +112,14 @@ function F.create(entity)
  R.policy(depot,true)
  R.scan_surface(entity.surface)
  return depot
+end
+-- Mining the depot is allowed for 60 s after the panel's unlock, then locked
+-- again, so building around it cannot remove it by mistake.
+function F.set_removable(depot,removable)
+ local entity=depot.entity
+ if not (entity and entity.valid) then return end
+ entity.minable_flag=removable==true
+ depot.unlock_until=removable and game.tick+3600 or nil
 end
 function F.valid(depot)
  if depot.stock and not depot.stock.valid then return false end

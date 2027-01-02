@@ -14,6 +14,10 @@ local Vision=require("scripts.vision")
 local Runtime={}
 function Runtime.initialize()
  R.initialize()
+ -- The depot is locked against mining unless unlocked in its panel.
+ for _,depot in pairs(storage.ct.depots or {}) do
+  if not depot.unlock_until and depot.entity and depot.entity.valid and not depot.pending_removal then depot.entity.minable_flag=false end
+ end
  storage.ct.path_budget=1
  for _,depot in pairs(storage.ct.depots) do
   Categories.initialize(depot)
@@ -112,7 +116,10 @@ function Runtime.tick()
   for _=1,math.min(4,#ids) do
    if cursor>#ids then cursor=1 end
    local depot=storage.ct.depots[ids[cursor]]
-   if depot then W.tick(depot) end
+   if depot then
+    if depot.unlock_until and game.tick>=depot.unlock_until then F.set_removable(depot,false) end
+    W.tick(depot)
+   end
    cursor=cursor+1
   end
   storage.ct.worker_cursor=cursor
