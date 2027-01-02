@@ -58,14 +58,13 @@ function Gui.open(player,depot,anchor)
   field.style.width=70
   end
  end
- local options=section(frame,"ct_options_section","section-options")
- options.add{type="checkbox",name="ct_bots",state=depot.bot_enabled,caption={"ct.reserve"},tooltip={"ct.reserve-tooltip"},tags={depot_id=depot.id}}
- local reserve=options.add{type="flow",name="ct_reserve_row",direction="horizontal"}
+ local reserve=construction.add{type="flow",name="ct_reserve_row",direction="horizontal"}
  reserve.style.vertical_align="center";reserve.style.horizontal_spacing=8
  reserve.add{type="label",caption={"ct.return-reserve"},tooltip={"ct.return-reserve-tooltip"}}
  local amount=reserve.add{type="textfield",name="ct_return_reserve",text=tostring(depot.return_reserve or C.return_reserve),numeric=true,allow_decimal=false,allow_negative=false,tooltip={"ct.return-reserve-tooltip"},tags={depot_id=depot.id}}
  amount.style.width=60
- reserve.add{type="label",caption={"ct.return-reserve-unit"}}
+ local options=section(frame,"ct_options_section","section-options")
+ options.add{type="checkbox",name="ct_bots",state=depot.bot_enabled,caption={"ct.reserve"},tooltip={"ct.reserve-tooltip"},tags={depot_id=depot.id}}
  -- Same layout as the Train Foundry circuit block: one row per signal, its
  -- switch carrying the label and the wire colours pushed to the right.
  local circuit=section(frame,"ct_circuit_section","section-circuit")
@@ -87,8 +86,9 @@ function Gui.open(player,depot,anchor)
  for _,action in ipairs{"start","pause","recall"} do
   row.add{type="button",caption={"ct."..action},style=action=="start" and "green_button" or "button",tags={depot_id=depot.id,action=action}}
  end
- local unlock=row.add{type="checkbox",name="ct_unlock",state=false,caption={"ct.unlock-removal"},tooltip={"ct.unlock-removal-tooltip"},tags={depot_id=depot.id}}
- unlock.style.left_margin=12
+ -- On its own line: the three buttons fill the fixed width of the panel.
+ local unlock=controls.add{type="checkbox",name="ct_unlock",state=false,caption={"ct.unlock-removal"},tooltip={"ct.unlock-removal-tooltip"},tags={depot_id=depot.id}}
+ unlock.style.top_margin=6
  Gui.update(player)
 end
 function Gui.update(player)
@@ -97,14 +97,14 @@ function Gui.update(player)
  local depot=storage.ct.depots[frame.tags.depot_id]
  if not depot then Gui.close(player);return end
  -- A panel opened before the rail reserve row existed is built again.
- if frame.ct_options_section and not frame.ct_options_section.ct_reserve_row then
+ if frame.ct_build_section and not frame.ct_build_section.ct_reserve_row then
   local anchor=frame.anchor
   Gui.open(player,depot,anchor and anchor.gui)
   return
  end
  local status,construction,options=frame.ct_status_section,frame.ct_build_section,frame.ct_options_section
  if frame.tags.layout_version~=LAYOUT or not (status and status.ct_status and status.ct_built and status.ct_missing and
-  construction and construction.ct_targets and options and options.ct_bots and frame.ct_circuit_section and frame.ct_controls_section and frame.ct_controls_section.ct_controls_row and frame.ct_controls_section.ct_controls_row.ct_unlock) then
+  construction and construction.ct_targets and options and options.ct_bots and frame.ct_circuit_section and frame.ct_controls_section and frame.ct_controls_section.ct_unlock) then
   local anchor=frame.anchor
   Gui.open(player,depot,anchor and anchor.gui)
   return
@@ -129,7 +129,7 @@ function Gui.update(player)
  status.ct_status.caption={"ct.state",{"ct-state."..depot.state}}
  status.ct_built.caption={"ct.built",depot.built or 0}
  options.ct_bots.state=depot.bot_enabled
- frame.ct_controls_section.ct_controls_row.ct_unlock.state=(depot.entity and depot.entity.valid and depot.entity.minable_flag) or false
+ frame.ct_controls_section.ct_unlock.state=(depot.entity and depot.entity.valid and depot.entity.minable_flag) or false
  -- Wire boxes are unchecked and greyed while their signal is off, so a ticked
  -- but inactive colour never suggests that the wire carries something.
  for key,config in pairs{contents=Circuit.contents(depot),request=depot.request or {}} do
