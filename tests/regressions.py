@@ -44,7 +44,7 @@ def main():
             elif defect=="accessory-id-order":
                 worker.write_text(worker.read_text().replace("if a.distance~=b.distance then return a.distance<b.distance end",""))
             elif defect=="accessory-contact-trip":
-                worker.write_text(worker.read_text().replace("if first.contact and train(d).speed==0 and claim(d,first.id) then","if false then"))
+                worker.write_text(worker.read_text().replace("if first.contact and not first.removal and train(d).speed==0 and claim(d,first.id) then","if false then"))
             elif defect=="detached-occupant":
                 s=factory.read_text()
                 start=s.index(" local trains={}",s.index("function F.withdraw"))
