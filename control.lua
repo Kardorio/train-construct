@@ -24,6 +24,9 @@ script.on_event({defines.events.on_player_rotated_entity,defines.events.on_playe
  defines.events.on_blueprint_settings_pasted,defines.events.on_pre_ghost_deconstructed,
  defines.events.on_pre_ghost_upgraded},Runtime.ghost_changed)
 script.on_event(defines.events.on_player_deconstructed_area,Runtime.deconstructed_area)
+local removal_filter={{filter="type",type="rail-signal"},{filter="type",type="rail-chain-signal",mode="or"}}
+script.on_event(defines.events.on_marked_for_deconstruction,Runtime.marked_for_removal,removal_filter)
+script.on_event(defines.events.on_cancelled_deconstruction,Runtime.removal_cancelled,removal_filter)
 script.on_event(defines.events.on_string_translated,Runtime.string_translated)
 commands.add_command("ct-profile","Construction Train: log the duration of each mod call for N seconds (default 60) into factorio-current.log.",Runtime.profile)
 script.on_event(defines.events.on_forces_merging,Runtime.forces_merging)

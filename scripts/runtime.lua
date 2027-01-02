@@ -19,6 +19,16 @@ function Runtime.initialize()
   if not depot.unlock_until and depot.entity and depot.entity.valid and not depot.pending_removal then depot.entity.minable_flag=false end
  end
  storage.ct.path_budget=1
+ -- Signals already marked for deconstruction before this version, or while the
+ -- mod was absent: the train removes them like the ones marked later.
+ if not storage.ct.removals then
+  storage.ct.removals={}
+  for _,surface in pairs(game.surfaces) do
+   for _,entity in pairs(surface.find_entities_filtered{type={"rail-signal","rail-chain-signal"},to_be_deconstructed=true}) do
+    storage.ct.removals[entity.unit_number]={entity=entity}
+   end
+  end
+ end
  for _,depot in pairs(storage.ct.depots) do
   Categories.initialize(depot)
   Circuit.initialize(depot)
@@ -177,6 +187,18 @@ function Runtime.surface_removed(event)
   storage.ct.depots[id]=nil
  end
  for id,record in pairs(storage.ct.ghosts) do if record.surface==index then R.unregister(id) end end
+end
+-- Rail signals and chain signals marked for deconstruction: removed by the
+-- train when their category is enabled (see scripts/worker.lua).
+function Runtime.marked_for_removal(event)
+ local entity=event.entity
+ if not (entity and entity.valid and entity.unit_number) then return end
+ storage.ct.removals=storage.ct.removals or {}
+ storage.ct.removals[entity.unit_number]={entity=entity}
+end
+function Runtime.removal_cancelled(event)
+ local entity=event.entity
+ if entity and entity.valid and entity.unit_number and storage.ct.removals then storage.ct.removals[entity.unit_number]=nil end
 end
 function Runtime.object_destroyed(event)
  local map=storage.ct.registrations or {}

@@ -5,7 +5,8 @@ local Obstacles={}
 -- item-entity: items lying on the ground (spilled by a full inventory) block a
 -- rail ghost for the game's placement check. fish: fish and the swimming seaweed
 -- of Pyanodon (also type "fish") under supports and ramps on water.
-local clear_types={"tree","simple-entity","cliff","item-entity","fish"}
+local clear_types={"tree","simple-entity","cliff","rail-signal","rail-chain-signal","item-entity","fish"}
+local signal_types={["rail-signal"]=true,["rail-chain-signal"]=true}
 function Obstacles.placeable(depot,ghost)
  return ghost.surface.can_place_entity{name=ghost.ghost_name,position=ghost.position,direction=ghost.direction,
   force=game.forces[depot.force_index],build_check_type=defines.build_check_type.ghost_revive}
@@ -42,6 +43,11 @@ local function enclosing(box)
 end
 local function clearable(depot,entity)
  if entity.type=="tree" or entity.type=="item-entity" or entity.type=="fish" then return true end
+ -- A signal in the way of a planned rail is only removed when a player marked
+ -- it for deconstruction, as when a blueprint replaces it; it goes to the wagon.
+ if signal_types[entity.type] then
+  return entity.force.index==depot.force_index and entity.to_be_deconstructed()
+ end
  if entity.type=="simple-entity" then return entity.prototype.count_as_rock_for_filtered_deconstruction==true end
  if entity.type=="cliff" then
   return entity.prototype.cliff_explosive_prototype~=nil and Categories.allowed(depot,C.explosive) and Categories.unlocked(depot.force_index,C.explosive)
