@@ -14,7 +14,7 @@ local function same(a,b)
 end
 local expected={version=1,categories={rail=false,["rail-signal"]=true,["rail-chain-signal"]=false,["train-stop"]=true},
  targets={rail=127,["rail-signal"]=0,["rail-chain-signal"]=99999,["train-stop"]=23},
- fuel_target=73,bot_enabled=true,circuit={read_contents=false,read_empty_slots=true,contents_red=true,contents_green=true}}
+ fuel_target=73,return_reserve=120,bot_enabled=true,circuit={read_contents=false,read_empty_slots=true,contents_red=true,contents_green=true}}
 -- Categories added after this fixture (landfill, explosives, ramps...) keep their defaults.
 for name,count in pairs(C.targets) do
  if expected.categories[name]==nil then expected.categories[name]=true;expected.targets[name]=count end
@@ -229,7 +229,7 @@ script.on_init(function()
  local source=assert(get_depot(module(surface("ct-settings-source"))))
  for name,value in pairs(expected.categories) do source.categories[name]=value end
  for name,value in pairs(expected.targets) do source.targets[name]=value end
- source.fuel_target=73;R.policy(source,true)
+ source.fuel_target=73;source.return_reserve=120;R.policy(source,true)
  local control=source.entity.get_control_behavior();control.read_contents=false;control.read_empty_slots=true
  I.stock(source).insert{name="iron-plate",count=47}
  I.cargo(source).insert{name="rail",count=13}

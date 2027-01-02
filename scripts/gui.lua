@@ -60,6 +60,12 @@ function Gui.open(player,depot,anchor)
  end
  local options=section(frame,"ct_options_section","section-options")
  options.add{type="checkbox",name="ct_bots",state=depot.bot_enabled,caption={"ct.reserve"},tooltip={"ct.reserve-tooltip"},tags={depot_id=depot.id}}
+ local reserve=options.add{type="flow",name="ct_reserve_row",direction="horizontal"}
+ reserve.style.vertical_align="center";reserve.style.horizontal_spacing=8
+ reserve.add{type="label",caption={"ct.return-reserve"},tooltip={"ct.return-reserve-tooltip"}}
+ local amount=reserve.add{type="textfield",name="ct_return_reserve",text=tostring(depot.return_reserve or C.return_reserve),numeric=true,allow_decimal=false,allow_negative=false,tooltip={"ct.return-reserve-tooltip"},tags={depot_id=depot.id}}
+ amount.style.width=60
+ reserve.add{type="label",caption={"ct.return-reserve-unit"}}
  -- Same layout as the Train Foundry circuit block: one row per signal, its
  -- switch carrying the label and the wire colours pushed to the right.
  local circuit=section(frame,"ct_circuit_section","section-circuit")
@@ -90,6 +96,12 @@ function Gui.update(player)
  if not frame then return end
  local depot=storage.ct.depots[frame.tags.depot_id]
  if not depot then Gui.close(player);return end
+ -- A panel opened before the rail reserve row existed is built again.
+ if frame.ct_options_section and not frame.ct_options_section.ct_reserve_row then
+  local anchor=frame.anchor
+  Gui.open(player,depot,anchor and anchor.gui)
+  return
+ end
  local status,construction,options=frame.ct_status_section,frame.ct_build_section,frame.ct_options_section
  if frame.tags.layout_version~=LAYOUT or not (status and status.ct_status and status.ct_built and status.ct_missing and
   construction and construction.ct_targets and options and options.ct_bots and frame.ct_circuit_section and frame.ct_controls_section and frame.ct_controls_section.ct_controls_row and frame.ct_controls_section.ct_controls_row.ct_unlock) then
@@ -150,6 +162,9 @@ function Gui.event(event)
   if element.type=="checkbox" then enabled=element.state
   else enabled=not Categories.allowed(depot,element.tags.category) end
   W.set_category(depot,element.tags.category,enabled)
+ elseif element.name=="ct_return_reserve" then
+  local value=tonumber(element.text)
+  if value then depot.return_reserve=math.max(0,math.min(10000,math.floor(value))) end
  elseif element.tags.target then
   local count=tonumber(element.text)
   if count and count>=0 and count<=100000 then depot.targets[element.tags.target]=math.floor(count) end

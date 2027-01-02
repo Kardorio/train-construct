@@ -28,7 +28,8 @@ function Settings.decode(tags)
  local raw=tags[Settings.tag]
  if type(raw)~="table" or raw.version~=Settings.version then return end
  local result={version=Settings.version,categories={},targets={},
-  fuel_target=quantity(raw.fuel_target,C.fuel_target),bot_enabled=boolean(raw.bot_enabled,false)}
+  fuel_target=quantity(raw.fuel_target,C.fuel_target),
+  return_reserve=math.min(10000,quantity(raw.return_reserve,C.return_reserve)),bot_enabled=boolean(raw.bot_enabled,false)}
  local categories=type(raw.categories)=="table" and raw.categories or {}
  local targets=type(raw.targets)=="table" and raw.targets or {}
  for name,count in pairs(C.targets) do
@@ -46,7 +47,7 @@ end
 
 function Settings.encode(d)
  local result=Settings.decode{[Settings.tag]={version=Settings.version,
-  categories=d.categories,targets=d.targets,fuel_target=d.fuel_target,bot_enabled=d.bot_enabled}}
+  categories=d.categories,targets=d.targets,fuel_target=d.fuel_target,return_reserve=d.return_reserve,bot_enabled=d.bot_enabled}}
  local control=d.entity.get_control_behavior()
  if control then
   result.circuit={read_contents=control.read_contents,read_empty_slots=control.read_empty_slots}
@@ -66,7 +67,7 @@ function Settings.restore(d,tags)
  if not settings then return false end
  W.pause(d)
  for name in pairs(C.targets) do W.set_category(d,name,settings.categories[name]) end
- d.targets=settings.targets;d.fuel_target=settings.fuel_target
+ d.targets=settings.targets;d.fuel_target=settings.fuel_target;d.return_reserve=settings.return_reserve
  R.policy(d,settings.bot_enabled)
  -- Re-evaluate reservations even if the boolean did not change.
  storage.ct.policy_cursor=1

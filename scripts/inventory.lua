@@ -301,6 +301,22 @@ local function track_demand(depot)
  depot.track_demand={tick=game.tick,counts=counts}
  return counts
 end
+-- Rails needed to lay every planned track of the planet, reserved ghosts included.
+function I.rails_planned(depot)
+ local surface=game.surfaces[depot.surface_index]
+ if not surface then return 0 end
+ local forces={depot.force_index}
+ local reserved=storage.ct.forces and storage.ct.forces[depot.force_index]
+ if reserved and game.forces[reserved] then forces[2]=reserved end
+ local total=0
+ for name in pairs(C.rail_types) do
+  local prototype=prototypes.entity[name]
+  for _,item in ipairs(prototype and prototype.items_to_place_this or {}) do
+   if item.name=="rail" then total=total+item.count*surface.count_entities_filtered{ghost_name=name,force=forces};break end
+  end
+ end
+ return total
+end
 -- What the depot lacks to fill the train to its targets, for the circuit network:
 -- every active category short of target counting depot stock and wagon, a site
 -- shortage of another quality, and the fuel for the departure reserve as items.

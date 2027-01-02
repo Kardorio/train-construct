@@ -20,7 +20,7 @@ BINARY=executable()
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--variant",choices=("prototype","portal","beta"),default="prototype")
-    parser.add_argument("--scenario",choices=("engine","engine-north","engine-stop","singleton","filters","module-north","module-east","module-south","module-west","elevated","elevated-gap","wagon-items","wagon-robots","accessories","accessories-contact"),default="engine")
+    parser.add_argument("--scenario",choices=("engine","engine-north","engine-stop","singleton","filters","module-north","module-east","module-south","module-west","elevated","elevated-gap","wagon-items","wagon-robots","accessories","accessories-contact","reserve"),default="engine")
     parser.add_argument("--mutation",choices=("unpaired-signal","wrong-signal-pair","module-rollback","module-rollback-borrowed","module-rotation","module-foreign-traffic","module-foreign-borrowed","module-borrowed-rails","module-home-axis","module-damage-stop","filters-reservation","filters-load","elevated-support","elevated-ramp"))
     args=parser.parse_args()
     scenario=args.scenario
@@ -101,7 +101,7 @@ def main():
         fixtures=mod/"test-fixtures";fixtures.mkdir()
         shutil.copy2(ROOT/"tests/fixtures/rail_loop.lua",fixtures/"rail_loop.lua")
         shutil.copy2(ROOT/"tests/circuit_stock.lua",fixtures/"circuit_stock.lua")
-        source=(ROOT/"tests"/("accessories.lua" if scenario.startswith("accessories") else "wagon_robots.lua" if scenario=="wagon-robots" else "wagon_items.lua" if scenario=="wagon-items" else "elevated.lua" if scenario.startswith("elevated") else "engine.lua" if scenario.startswith("engine") else "depot_module.lua" if scenario.startswith("module-") else "filters.lua" if scenario=="filters" else "singleton.lua")).read_text()
+        source=(ROOT/"tests"/("reserve.lua" if scenario=="reserve" else "accessories.lua" if scenario.startswith("accessories") else "wagon_robots.lua" if scenario=="wagon-robots" else "wagon_items.lua" if scenario=="wagon-items" else "elevated.lua" if scenario.startswith("elevated") else "engine.lua" if scenario.startswith("engine") else "depot_module.lua" if scenario.startswith("module-") else "filters.lua" if scenario=="filters" else "singleton.lua")).read_text()
         if scenario.startswith("module-"):source="local native_player=true;local heading="+str({"module-north":0,"module-east":4,"module-south":8,"module-west":12}[scenario])+"\n"+source
         if scenario.startswith("engine"):source="local north="+str(scenario=="engine-north").lower()+";local stopped="+str(scenario=="engine-stop").lower()+"\n"+source
         if scenario.startswith("accessories"):source="local fallback_only="+str(scenario=="accessories-contact").lower()+"\n"+source

@@ -44,7 +44,7 @@ def main():
         subprocess.run([sys.executable,str(ROOT/"tests/graphics.py")],check=True)
         subprocess.run([sys.executable,str(ROOT/"tests/train_graphics.py")],check=True)
         subprocess.run([sys.executable,str(ROOT/"tests/engine.py")],check=True)
-        for scenario in ("engine-north","engine-stop","singleton","filters","module-north","module-east","module-south","module-west","elevated","elevated-gap","wagon-items","wagon-robots","accessories","accessories-contact"):
+        for scenario in ("engine-north","engine-stop","singleton","filters","module-north","module-east","module-south","module-west","elevated","elevated-gap","wagon-items","wagon-robots","accessories","accessories-contact","reserve"):
             subprocess.run([sys.executable,str(ROOT/"tests/engine.py"),"--scenario",scenario],check=True)
         subprocess.run([sys.executable,str(ROOT/"tools/compare_motion.py")],check=True)
         for mutation in ("unpaired-signal","wrong-signal-pair"):

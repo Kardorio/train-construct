@@ -90,7 +90,7 @@ function F.create(entity)
   position=layout and center or position,surface_index=entity.surface.index,force_index=entity.force.index,
   stock=layout and layout.stock,rails=layout and layout.rails,track=layout and layout.track,
   state="loading",enabled=true,auto_controlled=false,bot_enabled=false,bot_counted=false,targets=targets,
-  fuel="coal",fuel_target=C.fuel_target,visited={},pending={},built=0,
+  fuel="coal",fuel_target=C.fuel_target,return_reserve=C.return_reserve,visited={},pending={},built=0,
   recovery=game.create_inventory(100),train_id=head.train.id,
   frontier_cursor=1,generation=game.tick
  }
